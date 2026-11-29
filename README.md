@@ -8,7 +8,7 @@ Zepholume is a lightweight shader pack for **Minecraft Java Edition** that focus
 
 ## V1.0.8
 
-The V1.0.8 source was finalized for local export on November 25, 2026. It is available in this repository. The latest ZIP in the repository's `Releases/` directory is still V1.0.7; check CurseForge for published downloads.
+V1.0.8 was finalized for local export on November 25, 2026. The source is here, but the latest ZIP in `Releases/` is V1.0.7. Check CurseForge for playable downloads.
 
 - [CurseForge files](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files) · [GitHub ZIP archives](Releases/)
 - [V1.0.8 release and build instructions](Zepholume-Shaders/docs/V1.0.8_RELEASE.md) · [Changelog](Zepholume-Shaders/CHANGELOG.md)
@@ -22,7 +22,7 @@ The V1.0.8 source was finalized for local export on November 25, 2026. It is ava
 - More stable foliage and water animation across camera-coordinate resets.
 - Cheaper Potato/Low paths, with less work before fog starts and after distant ripples fade.
 
-V1.0.8 has offline GLSL, standalone loader-patcher and packaging evidence, not Minecraft gameplay or visual qualification. Four Iris/Oculus patcher lanes were exercised. Synthetic GPU timings are not gameplay FPS measurements. See [compatibility](docs/COMPATIBILITY.md) and [CI status](docs/CI_AND_RELEASE_QUALIFICATION.md).
+V1.0.8 passed offline GLSL and packaging checks and was exercised in four standalone Iris/Oculus patcher lanes. The final ZIP still needs in-game visual and performance testing; synthetic GPU timings are not gameplay FPS. See [compatibility](docs/COMPATIBILITY.md) and [CI status](docs/CI_AND_RELEASE_QUALIFICATION.md).
 
 ## Features
 
