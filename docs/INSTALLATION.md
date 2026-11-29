@@ -55,7 +55,7 @@ Third-party launchers and per-instance profiles can use a different game folder.
 
 Balanced is recommended. Potato, Low, High and Ultra scale optional work. No controlled V1.0.8 gameplay FPS improvement is established.
 
-When updating, quit Minecraft, keep the previous ZIP as a rollback option, place the new archive in the correct instance, select it, and re-check the chosen shader profile. Existing option values can persist across updates.
+When updating, quit Minecraft, keep the previous ZIP as a rollback option, place the new archive in the correct instance, select it, and re-check the chosen shader profile. Existing option values can persist across updates. If your loader stores a sidecar such as `Zepholume-Shaders-1.0.8.zip.txt`, back it up before resetting shader options. To roll back, disable the new pack and select the previous ZIP; keep its corresponding settings file if you have one.
 
 ## Diagnosing a failure
 
