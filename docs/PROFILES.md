@@ -78,6 +78,6 @@ If you are losing FPS or frame-time consistency:
 6. Update or roll back the GPU driver if the problem began after a driver change.
 7. Test the same scene in a minimal Iris/Oculus instance.
 
-When comparing profiles, keep the world, position, camera direction, weather, time, render distance, resolution, and FPS/VSync settings fixed. Wait for shader compilation and chunk loading to settle before recording results. Repeat each run and note both average FPS and frame-time spikes.
+When comparing profiles, keep the world, position, camera direction, weather, time, render distance, resolution, and FPS/VSync settings fixed. Wait for shader compilation and chunk loading to settle before recording results. Repeat each run and note both average FPS and frame-time spikes. Reset custom shader overrides before comparing profile defaults. An FPS cap can hide a difference between profiles, so record the cap and whether either run reaches it.
 
 Zepholume does not publish profile-specific FPS percentages without controlled runtime measurements. V1.0.8 has not completed a controlled real-loader A/B benchmark pass, so static source metrics and maths tests cannot establish a gameplay performance gain.
