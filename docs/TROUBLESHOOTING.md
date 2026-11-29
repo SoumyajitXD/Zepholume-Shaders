@@ -157,7 +157,7 @@ If an issue started immediately after a driver update:
 
 Create a minimal control instance with the same Minecraft version and loader family. If Zepholume works there, the remaining task is compatibility isolation, not shader-pack installation.
 
-Binary-search large mod lists where practical: remove roughly half the suspect rendering/resource mods, retest, then narrow the failing group.
+Use a separate test instance and a disposable world. Disable roughly half the suspect rendering/resource mods at a time, keeping required dependencies together. Retest the same scene and narrow the failing group. Do not remove content or world-generation mods from your main save for this test.
 
 ## Useful bug report template
 
@@ -172,6 +172,9 @@ GPU:
 GPU driver:
 Java version:
 Profile:
+Custom shader options:
+Dimension / time / weather:
+ZIP SHA-256 (if available):
 Resource packs:
 Rendering-related mods:
 Issue:
