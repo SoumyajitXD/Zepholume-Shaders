@@ -11,3 +11,9 @@
 *.yaml text eol=lf
 *.md text eol=lf
 *.json text eol=lf
+
+# Do not apply text conversion to archived downloads or images.
+*.zip binary
+*.png binary
+*.jpg binary
+*.jpeg binary
