@@ -96,15 +96,15 @@ Capture the same viewpoints. Changing the scene between captures makes it hard t
 
 Measure more than average FPS when possible:
 
-- median FPS
-- 1% low FPS
+- average FPS (total frames divided by elapsed time)
+- 1% low FPS, with the calculation method recorded
 - mean frame time
 - P95/P99 frame time
 - GPU utilisation
 - VRAM use
 - shader reload time
 
-Warm up the scene before measuring and compare identical conditions.
+Warm up the scene before measuring and compare identical conditions. Capture raw frame intervals where possible, repeat runs, and report run-to-run variation. Keep synthetic GPU timings separate from gameplay frame times.
 
 ## Compatibility changes
 
