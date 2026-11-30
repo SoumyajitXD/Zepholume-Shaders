@@ -105,7 +105,8 @@ def main():
     common = (ROOT / 'shaders/lib/common.glsl').read_text(encoding='utf-8')
     fragment = (ROOT / 'shaders/lib/fragment.glsl').read_text(encoding='utf-8')
     source_ok = ('zephViewDirection = -viewPosition.xyz;' in source
-                 and 'zephSafeNormalize(viewDirection)' in water
+                 and 'zephDirectionFromLength(viewDirection, distance)' in water
+                 and 'ray / max(rayLength, 0.0001)' in common
                  and 'zephSafeNormalize(viewDirection)' in common
                  and 'varying float zephDistance;' not in source + fragment
                  and 'float zephDistance = length(zephViewDirection);' in fragment)

@@ -22,6 +22,8 @@ $validator = (Get-Command glslangValidator -CommandType Application).Source
 
 The scripts also accept WSL and Linux CI backends through `-ValidatorMode`. Standalone checks cover the generated source under the declared loader macro models. See the [compatibility matrix](COMPATIBILITY_MATRIX.md) for runtime status.
 
+The historical V1.0.7 cloud-material and V1.0.8 cloud-haze scripts assert earlier cloud implementations. Run them against the corresponding historical source. For V1.0.9, the camera-space and water-interpolation regressions are available as `scripts/tests/camera-space-tests.py` and `scripts/tests/water-interpolation-tests.py`.
+
 ## Manual runtime checklist
 
 1. Record the ZIP SHA-256, Minecraft version, loader version, renderer, and GPU/driver. Install the pack in a dedicated test instance and try Balanced and Ultra. Check all five profiles when qualifying the settings menu.
