@@ -2,9 +2,9 @@
 
 Zepholume is a lightweight shader pack for **Minecraft Java Edition** that focuses on lighting, fog, clouds and water. It uses a direct rendering path without shadow maps or expensive post-processing pipelines.
 
-![Archived vanilla vs Zepholume comparison](Screenshots/01-vanilla-vs-zepholume.png)
+[![Vanilla and Zepholume V1.0.9 gallery comparison 01](Screenshots/01-vanilla-vs-zepholume.jpg)](Screenshots/01-vanilla-vs-zepholume.jpg)
 
-> Archived comparison illustrating the visual style; not a V1.0.9 test.
+[Explore all 16 vanilla vs. Zepholume comparisons](docs/SCREENSHOTS.md) · [CurseForge gallery](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/gallery)
 
 ## V1.0.9
 
@@ -23,6 +23,16 @@ Release ZIP SHA-256: `581835eff195703e61293047ae05a0035a601cf356360365b89cadef7d
 - Retained the single-colour-target renderer, five profiles and local skylight reflection guards.
 
 The source publication passed standalone GLSL compilation (402 stages, 420 links) and [all nine hosted CI jobs](https://github.com/SoumyajitXD/Zepholume-Shaders/actions/runs/46394474495). The two historical cloud scripts assert earlier implementations and are not current release checks. No exact-V1.0.9 gameplay qualification or controlled FPS comparison is recorded. See [compatibility](docs/COMPATIBILITY.md) and [CI qualification](docs/CI_AND_RELEASE_QUALIFICATION.md).
+
+## Screenshot gallery
+
+Two more comparisons from the V1.0.9 gallery. Open an image for the full-size JPG, or browse the [complete set of 16 comparisons](docs/SCREENSHOTS.md).
+
+[![Vanilla and Zepholume comparison 08](Screenshots/08-vanilla-vs-zepholume.jpg)](Screenshots/08-vanilla-vs-zepholume.jpg)
+
+[![Vanilla and Zepholume comparison 16](Screenshots/16-vanilla-vs-zepholume.jpg)](Screenshots/16-vanilla-vs-zepholume.jpg)
+
+These are visual showcases, not controlled performance benchmarks or qualification of the exact release ZIP across loaders and GPUs.
 
 ## Features
 
@@ -60,6 +70,7 @@ See [Installation](docs/INSTALLATION.md), [Compatibility](docs/COMPATIBILITY.md)
 
 ## Documentation
 
+- [Screenshot gallery](docs/SCREENSHOTS.md)
 - [Installation](docs/INSTALLATION.md)
 - [Compatibility & evidence](docs/COMPATIBILITY.md)
 - [Quality Profiles](docs/PROFILES.md)
@@ -79,7 +90,7 @@ See [Installation](docs/INSTALLATION.md), [Compatibility](docs/COMPATIBILITY.md)
 Zepholume-Shaders/
 ├─ README.md                 Public overview
 ├─ docs/                     Guides and qualification status
-├─ Screenshots/              Archival comparison images
+├─ Screenshots/              V1.0.9 comparison images
 ├─ Releases/                 Versioned ZIP archives
 ├─ Zepholume-Shaders/        Shader source and developer tooling
 ├─ curseforge-description.html
