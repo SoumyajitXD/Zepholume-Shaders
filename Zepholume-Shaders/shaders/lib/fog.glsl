@@ -61,7 +61,7 @@ vec3 zephFogColour(vec3 viewDir) {
     float clearTwilight = zephClearTwilight(sunElevation, storm);
     float elevation = 0.0;
     float sunDot = 0.0;
-#if ZEPH_EFFECTIVE_PROFILE_TIER >= 2
+#if ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
     if (clearTwilight > 0.0) {
         vec3 direction = zephSafeNormalize(viewDir);
         elevation = dot(direction, worldUp);
@@ -74,11 +74,7 @@ vec3 zephFogColour(vec3 viewDir) {
 
 float zephFogFactor(float d, float viewDirectionY) {
     if (isEyeInWater >= 1) {
-        // A non-positive loader range has no interior. Use a step at its
-        // start; positive ranges, however small, retain their exact endpoints.
-        float mediumRange = fogEnd - fogStart;
-        if (mediumRange <= 0.0) return d >= fogStart ? 1.0 : 0.0;
-        float factor = zephSaturate((d - fogStart) / mediumRange);
+        float factor = zephFogProgress(d);
 #if ZEPH_EFFECTIVE_PROFILE_TIER >= 1
         if (isEyeInWater == 1) {
             // Keep underwater fog independent of open-air horizon and weather.

@@ -12,6 +12,12 @@ vec3 zephSafeNormalize(vec3 v) {
     return v * inversesqrt(max(dot(v, v), 0.00000001));
 }
 
+// Reuse an already-computed ray length. The same floor as SafeNormalize
+// keeps a coincident camera/vertex finite and preserves the near-zero fade.
+vec3 zephDirectionFromLength(vec3 ray, float rayLength) {
+    return ray / max(rayLength, 0.0001);
+}
+
 vec3 zephWorldUpView() {
     return zephSafeNormalize(gbufferModelView[1].xyz);
 }
@@ -31,7 +37,14 @@ float zephTwilightFromElevation(float elevation) {
 // Shared bounded controls for all open-air effects. Skylight is exposure,
 // not energy: it gates celestial colour and never replaces the lightmap.
 float zephClearTwilight(float elevation, float weather) {
+#if defined(ZEPH_TWILIGHT_STRENGTH) && ZEPH_TWILIGHT_STRENGTH == 0
+    return 0.0;
+#elif defined(ZEPH_TWILIGHT_STRENGTH) && ZEPH_TWILIGHT_STRENGTH == 2
+    float twilight = 1.0 - smoothstep(0.06, 0.42, abs(elevation));
+    return twilight * (1.0 - zephSaturate(weather));
+#else
     return zephTwilightFromElevation(elevation) * (1.0 - zephSaturate(weather));
+#endif
 }
 
 float zephSkyExposure(float skyLight) {

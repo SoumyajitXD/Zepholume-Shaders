@@ -22,7 +22,7 @@ foreach ($entry in @($sourceManifest.files)) {
     if (-not (Test-Path -LiteralPath $sourceFile -PathType Leaf)) { throw "Variant source is missing: $($entry.path). Regenerate variants." }
     if ((Get-FileHash -LiteralPath $sourceFile -Algorithm SHA256).Hash -cne $entry.sha256) { throw "Variant source hash is stale: $($entry.path). Regenerate variants." }
 }
-$currentFiles = @(Get-ChildItem -LiteralPath $SourceRoot -Recurse -File | Where-Object { $_.Extension -in '.vsh','.fsh','.glsl','.properties','.lang' } | ForEach-Object { $_.FullName.Substring($SourceRoot.Length + 1).Replace('\\','/') } | Sort-Object)
+$currentFiles = @(Get-ChildItem -LiteralPath $SourceRoot -Recurse -File | Where-Object { $_.Extension -in '.vsh','.fsh','.glsl','.properties','.lang' } | ForEach-Object { $_.FullName.Substring($SourceRoot.Length + 1).Replace('\','/') } | Sort-Object)
 $manifestFiles = @($sourceManifest.files | ForEach-Object path | Sort-Object)
 if (Compare-Object $currentFiles $manifestFiles) { throw 'Variant source inventory is stale. Regenerate variants.' }
 $logicalMappings = @(Get-Content -LiteralPath $indexPath -Raw | ConvertFrom-Json)

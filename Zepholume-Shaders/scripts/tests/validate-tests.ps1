@@ -139,9 +139,9 @@ try {
     Invoke-Invalid 'corrupted-dimension-wrapper' { param($root) Add-Content -LiteralPath (Join-Path $root 'shaders/world-1/gbuffers_basic.vsh') -Value "`n// fixture wrapper drift" }
     Invoke-Invalid 'non-water-material-mapping' { param($root) $p=Join-Path $root 'shaders/block.properties'; (Get-Content -LiteralPath $p -Raw).Replace('block.10001=minecraft:water', 'block.10001=minecraft:water minecraft:glass') | Set-Content -LiteralPath $p -Encoding utf8NoBOM }
     Invoke-Invalid 'non-flat-water-classification' { param($root) foreach ($file in @('vertex.glsl','fragment.glsl')) { $p=Join-Path $root "shaders/lib/$file"; (Get-Content -LiteralPath $p -Raw).Replace('flat varying float zephIsWater;', 'varying float zephIsWater;') | Set-Content -LiteralPath $p -Encoding utf8NoBOM } }
-    Invoke-Invalid 'stale-release-metadata' { param($root) Set-FixtureReplacement (Join-Path $root 'README.md') '**Zepholume Shaders V1.0.8.**' '**Zepholume Shaders V1.0.8.** 0.2.0-dev' }
-    Invoke-Invalid 'release-identification' { param($root) Set-FixtureReplacement (Join-Path $root 'shaders/shaders.properties') '# Zepholume Shaders V1.0.8.' '# Zepholume 1.0.8 development candidate.' }
-    Invoke-Invalid 'missing-final-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '## 1.0.8 — finalized for local export' '## 1.0.8 — unreleased' }
+    Invoke-Invalid 'stale-release-metadata' { param($root) Set-FixtureReplacement (Join-Path $root 'README.md') '**Zepholume Shaders V1.0.9' '0.2.0-dev **Zepholume Shaders V1.0.9' }
+    Invoke-Invalid 'release-identification' { param($root) Set-FixtureReplacement (Join-Path $root 'shaders/shaders.properties') '# Zepholume Shaders V1.0.9-dev.2.' '# Zepholume unrelated shader payload.' }
+    Invoke-Invalid 'missing-final-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '## 1.0.9 — released' '## 1.0.9 — unreleased' }
     Invoke-Invalid 'missing-release-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '## 1.0.7 — released' '## 1.0.7 — candidate' }
     Invoke-Invalid 'missing-development-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '## 1.0.6-dev-phase3 — unreleased' '## candidate' }
     $badZip = Join-Path $work 'backslash-paths.zip'

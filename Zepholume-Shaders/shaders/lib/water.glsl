@@ -42,25 +42,45 @@ vec4 zephMoveWater(vec4 p, vec2 world) {
 // the coarse block mesh. Facet normals gate the field off vertical waterfalls;
 // distance fades the fine scales before they can alias into the horizon.
 vec3 zephWaterRippleNormal(vec3 normal, vec3 viewDirection, float distance, float exposure) {
-    float upward = zephWorldElevation(normal);
+    float upward = dot(normal, zephWorldUpView());
     float top = smoothstep(0.82, 0.96, upward);
     if (top <= 0.0) return normal;
     vec2 world = zephWaterPhasePosition(-viewDirection);
     float t = frameTimeCounter * 0.001745329252;
-    float broad = dot(world, vec2(3.0, 2.0)) * zephWaterPhaseScale + t * 300.0;
-    vec2 slope = vec2(3.0, 2.0) * (cos(broad) * 0.018);
+    const vec2 swellAxis = vec2(3.0, 2.0);
+    float broad = dot(world, swellAxis) * zephWaterPhaseScale + t * 300.0;
+    float swellSlope = cos(broad);
+    vec2 slope = swellAxis * (swellSlope * 0.018);
     if (distance < 110.0) {
-        float ripple = dot(world, vec2(-7.0, 11.0)) * zephWaterPhaseScale - t * 390.0;
-        slope += vec2(-7.0, 11.0) * (cos(ripple) * 0.006 * (1.0 - smoothstep(35.0, 110.0, distance)));
-    }
+        float swellBend = sin(broad);
+        const vec2 rippleAxis = vec2(-19.0, 25.0);
+        float ripple = dot(world, rippleAxis) * zephWaterPhaseScale - t * 490.0 + 1.20 * swellBend;
+        float rippleSlope = cos(ripple);
+        float crestSlope = rippleSlope + 0.36 * (2.0 * rippleSlope * rippleSlope - 1.0);
+        vec2 rippleGradient = rippleAxis + swellAxis * (1.20 * swellSlope);
+        slope += rippleGradient * (crestSlope * 0.0031 * (1.0 - smoothstep(35.0, 110.0, distance)));
 #if ZEPH_EFFECTIVE_WATER_TIER >= 3
-    if (distance < 75.0) {
-        float crossRipple = dot(world, vec2(13.0, 5.0)) * zephWaterPhaseScale + t * 510.0;
-        slope += vec2(13.0, 5.0) * (cos(crossRipple) * 0.004 * (1.0 - smoothstep(22.0, 75.0, distance)));
-    }
+        if (distance < 75.0) {
+            const vec2 crossAxis = vec2(43.0, 17.0);
+            float crossRipple = dot(world, crossAxis) * zephWaterPhaseScale + t * 790.0 - 0.85 * swellBend;
+            vec2 crossGradient = crossAxis - swellAxis * (0.85 * swellSlope);
+            slope += crossGradient * (cos(crossRipple) * 0.0015 * (1.0 - smoothstep(22.0, 75.0, distance)));
+        }
 #endif
+#if ZEPH_EFFECTIVE_WATER_TIER >= 4
+        if (distance < 38.0) {
+            const vec2 capillaryAxis = vec2(67.0, 71.0);
+            float capillary = dot(world, capillaryAxis) * zephWaterPhaseScale - t * 1370.0;
+            slope += capillaryAxis * (cos(capillary) * 0.0006 * (1.0 - smoothstep(10.0, 38.0, distance)));
+        }
+#endif
+    }
     vec3 perturb = mat3(gbufferModelView) * vec3(-slope.x, 0.0, -slope.y);
-    return zephSafeNormalize(normal + perturb * (top * exposure));
+    return zephSafeNormalize(normal + perturb * (top * exposure
+#if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
+                        * (1.0 + 0.30 * zephSaturate(rainStrength))
+#endif
+                        ));
 }
 #endif
 
@@ -69,7 +89,7 @@ vec3 zephWaterDecode(vec3 colour) {
 }
 
 // Bounded Blinn-Phong power 64 specular with dual-lobe intermediate
-float zephSpecularLobe(float nDotH) {
+float zephWaterSpecularLobe(float nDotH, float shoulder) {
     // A normalized dot can round slightly above one; bound the power chain.
     nDotH = clamp(nDotH, 0.0, 1.0);
     float n2 = nDotH * nDotH;
@@ -79,10 +99,14 @@ float zephSpecularLobe(float nDotH) {
     float n32 = n16 * n16;
     float n64 = n32 * n32;
 #if ZEPH_EFFECTIVE_WATER_TIER >= 2
-    return mix(n64, n16, 0.12);
+    return mix(n64, n16, shoulder);
 #else
     return n64;
 #endif
+}
+
+float zephSpecularLobe(float nDotH) {
+    return zephWaterSpecularLobe(nDotH, 0.12);
 }
 
 // Returns working-space colour.  The ordinary scene route already grades in
@@ -95,16 +119,19 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
     // Preserve biome/texture colour and the sampled lightmap. This path also
     // handles fully enclosed water, where no sky term can contribute.
     vec3 transmission = zephWaterDecode(displayColour) * vec3(0.88, 0.98, 0.96);
-#if defined(ZEPH_DIM_NETHER)
-    // Vanilla Nether has no skylight. Skip the sky model for the dimension.
+#if defined(ZEPH_DIM_NETHER) || (defined(ZEPH_WATER_REFLECTION) && ZEPH_WATER_REFLECTION == 0)
+    // The Nether and transmission-only mode have no sky/reflection work.
     return transmission;
 #else
     if (skyExposure <= 0.0) return transmission;
 
-    vec3 viewDir = zephSafeNormalize(viewDirection);
+    vec3 viewDir = zephDirectionFromLength(viewDirection, distance);
 #if defined(ZEPH_WATER_PROGRAM) && ZEPH_EFFECTIVE_WATER_TIER >= 2 && ZEPH_EFFECTIVE_WATER_WAVES == 1
     // Fade the shading-only ripple with exposure so the cutoff has no seam.
+    vec3 facetNormal = normal;
     normal = zephWaterRippleNormal(normal, viewDirection, distance, skyExposure);
+    float rippleShade = zephSaturate(dot(facetNormal - normal, viewDir) * 4.0) * skyExposure;
+    transmission *= mix(vec3(1.0), vec3(0.78, 0.92, 0.98), rippleShade);
 #endif
 
     // Bounded fourth-power Fresnel-inspired approximation. Conventional
@@ -132,7 +159,11 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
     // The loader sky is the common colour anchor; avoid a strong fixed blue
     // cast that contradicts sunset, weather, or biome colours.
     vec3 reflectedSky = zephWaterDecode(skyColor) * vec3(0.94, 0.97, 1.0);
-    float storm = clamp(rainStrength, 0.0, 1.0);
+#if defined(ZEPH_DIM_END)
+    const float storm = 0.0;
+#else
+    float storm = zephSaturate(rainStrength);
+#endif
 
     // A modest face-on response and stronger grazing response make the
     // transition legible while preserving transparency through the surface.
@@ -140,6 +171,9 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
     // dimension sky before replacing transmitted colour.
     float reflectance = mix(0.025, 0.58, fresnel) * (1.0 - storm * 0.35);
     reflectance *= skyExposure;
+#if defined(ZEPH_WATER_REFLECTION) && ZEPH_WATER_REFLECTION == 2
+    reflectance *= 1.25;
+#endif
 
 #if defined(ZEPH_DIM_END)
     // The End omits celestial sun/moon specular calculations
@@ -160,30 +194,34 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
     float sunElevation = dot(sunDir, worldUp);
     float daylight = zephDaylightFromElevation(sunElevation);
     float sunWeight = zephSolarIllumination(sunElevation, storm);
+#if defined(ZEPH_WATER_REFLECTION) && ZEPH_WATER_REFLECTION == 2
+    const float glintStrength = 1.15;
+#else
+    const float glintStrength = 1.0;
+#endif
     // skyColor describes the upper sky. Attenuate the indirect reflection
     // across twilight, independently of direct moon light and block light.
     reflectedSky *= mix(0.52, 1.0, daylight);
 #if ZEPH_EFFECTIVE_WATER_TIER >= 2
+    // Open water otherwise keeps a strong biome-blue wash after dark. Tame
+    // that channel on visible upper faces while retaining the lightmap and
+    // original alpha. Keep the adjustment out of enclosed water and undersides.
+    float frontVisibility = zephSaturate(signedNdotV * 12.5);
+    float openNight = (1.0 - daylight) * skyExposure * frontVisibility;
+    transmission *= vec3(1.0, 1.0 - 0.10 * openNight, 1.0 - 0.35 * openNight);
     float sunset = zephClearTwilight(sunElevation, storm);
     vec3 reflectedDirection = reflect(-viewDir, normal);
+    float reflectedElevation = dot(reflectedDirection, worldUp);
     // Warm the reflection only around the horizon on the sunward side.
     // Sky chroma remains loader-anchored and the tint preserves black.
-    float reflectedElevation = dot(reflectedDirection, worldUp);
-    float reflectedHorizon = 1.0 - smoothstep(0.0, 0.55, abs(reflectedElevation));
-    float reflectedSunward = zephSaturate(dot(reflectedDirection, sunDir) * 0.5 + 0.5);
-    reflectedSky *= mix(vec3(1.0), zephTwilightSurfaceTint(reflectedSunward), sunset * reflectedHorizon * 0.45);
-#if ZEPH_EFFECTIVE_WATER_TIER >= 3
-    // Distinguish the flatter, softer horizon reflection from the upper
-    // dome in clear air. Ultra extends this response without a brighter glint.
-    float upperSky = smoothstep(0.05, 0.75, reflectedElevation);
-#if ZEPH_EFFECTIVE_WATER_TIER >= 4
-    const float domeStrength = 0.30;
-#else
-    const float domeStrength = 0.18;
-#endif
-    reflectedSky *= mix(vec3(1.0), vec3(0.80, 0.94, 1.0),
-                        upperSky * daylight * (1.0 - storm) * domeStrength);
-#endif
+    if (sunset > 0.0) {
+        float reflectedHorizon = 1.0 - smoothstep(0.0, 0.55, abs(reflectedElevation));
+        float reflectedSunward = zephSaturate(dot(reflectedDirection, sunDir) * 0.5 + 0.5);
+        reflectedSky *= mix(vec3(1.0), zephTwilightSurfaceTint(reflectedSunward), sunset * reflectedHorizon * 0.45);
+    }
+    float upperSky = smoothstep(0.02, 0.72, reflectedElevation);
+    reflectedSky *= mix(vec3(1.0), vec3(0.66, 0.82, 0.98),
+                        upperSky * daylight * (1.0 - storm));
 #endif
 #if ZEPH_EFFECTIVE_WATER_TIER == 1
     // Low keeps a broad, bounded daylight sheen without per-fragment
@@ -192,7 +230,7 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
     float facing = max(dot(normal, sunDir), 0.0) * NdotV;
     float sheen = facing * facing * sunWeight * skyExposure;
     vec3 surface = mix(transmission, reflectedSky, reflectance * 0.55);
-    return max(surface + vec3(0.10, 0.094, 0.080) * sheen, vec3(0.0));
+    return max(surface + vec3(0.10, 0.094, 0.080) * (sheen * glintStrength), vec3(0.0));
 #else
     vec3 sunSpecular = vec3(0.0);
     if (sunWeight > 0.0) {
@@ -203,7 +241,7 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
         if (sunIncidence > 0.0 && NdotV > 0.0) {
             vec3 sunHalf = zephSafeNormalize(viewDir + sunDir);
             float sunNdotH = max(dot(normal, sunHalf), 0.0);
-            float sunSpecFactor = zephSpecularLobe(sunNdotH) * sunWeight;
+            float sunSpecFactor = zephWaterSpecularLobe(sunNdotH, mix(0.07, 0.36, storm)) * sunWeight;
             sunSpecular = vec3(1.15, 1.08, 0.92) * (sunSpecFactor * 0.60);
             // Use the same weather-suppressed twilight palette as the sky
             // reflection, rather than retaining a white noon-coloured glint.
@@ -227,9 +265,9 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
             }
         }
     }
-    vec3 celestialSpecular = sunSpecular + moonSpecular;
+    vec3 celestialSpecular = (sunSpecular + moonSpecular) * frontVisibility;
 
-    celestialSpecular *= skyExposure;
+    celestialSpecular *= skyExposure * glintStrength;
 
     vec3 surface = mix(transmission, reflectedSky, reflectance) + celestialSpecular;
     return max(surface, vec3(0.0));

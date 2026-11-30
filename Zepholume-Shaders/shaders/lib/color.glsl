@@ -59,7 +59,16 @@ vec3 zephGradeLinearScene(vec3 linear) {
 #else
     linear *= vec3(1.015, 1.0, 0.985);
 #endif
+#if defined(ZEPH_TERRAIN_PROGRAM) && !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END) && ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 2
+    float peak = max(linear.r, max(linear.g, linear.b));
+    if (peak > 0.78) {
+        float excess = peak - 0.78;
+        linear *= 1.0 - excess * excess / (peak * (0.22 + excess));
+    }
+    return zephEncodeDisplay(linear);
+#else
     return zephEncodeDisplay(zephHighlightCompress(linear));
+#endif
 }
 
 vec3 zephGradeScene(vec3 displayColour) {

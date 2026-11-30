@@ -1,11 +1,12 @@
 #ifndef ZEPHO_ATMOSPHERE_GLSL
 #define ZEPHO_ATMOSPHERE_GLSL
 
+const vec3 zephLumaWeights = vec3(0.2126, 0.7152, 0.0722);
+
 // Chroma changes preserve the loader fog's approximate luminance. In
 // particular black remains black instead of becoming an artificial light.
 vec3 zephHazeTint(vec3 colour, vec3 tint, float weight) {
-    vec3 luma = vec3(0.2126, 0.7152, 0.0722);
-    vec3 matchedTint = tint * (dot(colour, luma) / max(dot(tint, luma), 0.001));
+    vec3 matchedTint = tint * (dot(colour, zephLumaWeights) / max(dot(tint, zephLumaWeights), 0.001));
     return mix(colour, matchedTint, zephSaturate(weight));
 }
 
@@ -14,42 +15,49 @@ vec3 zephHazeTint(vec3 colour, vec3 tint, float weight) {
 // Palette vectors have unit Rec. 709 luma, so one input dot serves every tint.
 vec3 zephOpenAirHaze(vec3 baseFog, float daylight, float storm,
                     float clearTwilight, float elevation, float sunDot) {
-    const vec3 lumaWeights = vec3(0.2126, 0.7152, 0.0722);
-    const vec3 dayTint = vec3(0.72, 0.78, 0.82) / dot(lumaWeights, vec3(0.72, 0.78, 0.82));
-    const vec3 nightTint = vec3(0.055, 0.070, 0.105) / dot(lumaWeights, vec3(0.055, 0.070, 0.105));
-    const vec3 warmTint = vec3(0.82, 0.48, 0.32) / dot(lumaWeights, vec3(0.82, 0.48, 0.32));
-    float luminance = dot(baseFog, lumaWeights);
-    vec3 dayHaze = mix(baseFog, dayTint * luminance, 0.16);
-    vec3 nightHaze = mix(baseFog, nightTint * luminance, 0.26);
-    vec3 haze = mix(nightHaze, dayHaze, daylight);
-    float warmWeight = clearTwilight * 0.08;
-#if ZEPH_EFFECTIVE_PROFILE_TIER >= 2
-    // A smooth horizon weight keeps the change in slope continuous across
-    // the horizon. Signed elevation and ray direction are in world space.
-    float horizon = 1.0 - smoothstep(0.0, 0.44, abs(elevation));
-    float towardSun = zephSaturate(sunDot * 0.5 + 0.5);
-    warmWeight += clearTwilight * horizon * towardSun * towardSun * 0.15;
+    const vec3 dayTint = vec3(0.68, 0.82, 0.99) / dot(zephLumaWeights, vec3(0.68, 0.82, 0.99));
+    const vec3 nightTint = vec3(0.42, 0.60, 0.96) / dot(zephLumaWeights, vec3(0.42, 0.60, 0.96));
+    const vec3 warmTint = vec3(1.0, 0.56, 0.32) / dot(zephLumaWeights, vec3(1.0, 0.56, 0.32));
+    const vec3 duskTint = vec3(0.69, 0.59, 0.93) / dot(zephLumaWeights, vec3(0.69, 0.59, 0.93));
+    float luminance = dot(baseFog, zephLumaWeights);
+    vec3 tint = mix(nightTint, dayTint, daylight);
+    float tintWeight = mix(0.34, 0.20, daylight);
+#if ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+    if (clearTwilight > 0.0) {
+        float horizon = 1.0 - smoothstep(0.0, 0.43, abs(elevation));
+        float sunward = zephSaturate(0.5 + 0.5 * sunDot);
+        float warmth = sunward * sunward;
+        tint = mix(tint, mix(duskTint, warmTint, warmth), clearTwilight * (0.24 + 0.76 * horizon));
+        tintWeight = mix(tintWeight, 0.52, clearTwilight * horizon);
+    }
+#else
+    tint = mix(tint, warmTint, clearTwilight * 0.30);
 #endif
-    haze = mix(haze, warmTint * luminance, warmWeight);
-    return zephSaturate(mix(haze, luminance * vec3(0.76, 0.79, 0.82), storm * 0.35));
+    vec3 haze = mix(baseFog, tint * luminance, tintWeight);
+    return zephSaturate(mix(haze, luminance * vec3(0.88, 0.92, 0.97), storm * 0.58));
 }
 #endif
 
-float zephAtmosphereFactor(float distance, float viewDirectionY, float rain) {
+float zephFogProgress(float distance) {
     float range = fogEnd - fogStart;
     if (range <= 0.0) return distance >= fogStart ? 1.0 : 0.0;
-    float linear = zephSaturate((distance - fogStart) / range);
+    return zephSaturate((distance - fogStart) / range);
+}
+
+float zephAirExtinction(float progress, float elevation, float rain) {
 #if ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY == 0 || defined(ZEPH_DIM_NETHER) || defined(ZEPH_DIM_END)
-    return linear;
+    return progress;
 #else
-    // Blend a distance-squared clear-air extinction with an earlier smooth
-    // overcast veil. Both have exact zero and full-fog endpoints.
-    float clearExtinction = linear * linear;
-    float overcastExtinction = linear * (2.0 - linear);
-    float horizon = 1.0 - zephSaturate(abs(viewDirectionY));
+    float horizontalPath = 1.0 - zephSaturate(abs(elevation));
+    float clearDensity = 0.18 + 0.50 * horizontalPath * horizontalPath;
     float weather = zephSaturate(rain);
-    return mix(clearExtinction, overcastExtinction, weather * 0.50 + horizon * 0.20);
+    float density = mix(clearDensity, 1.72, weather * (2.0 - weather));
+    return progress * (progress + density * (1.0 - progress));
 #endif
+}
+
+float zephAtmosphereFactor(float distance, float viewDirectionY, float rain) {
+    return zephAirExtinction(zephFogProgress(distance), viewDirectionY, rain);
 }
 
 #endif

@@ -52,7 +52,7 @@ class WaterRippleContract(unittest.TestCase):
         self.assertIn('if (distance < 110.0)', water)
         self.assertIn('if (distance < 75.0)', water)
         self.assertIn('reflectance *= skyExposure;', water)
-        self.assertIn('celestialSpecular *= skyExposure;', water)
+        self.assertIn('celestialSpecular *= skyExposure * glintStrength;', water)
         self.assertIn('ZEPH_EFFECTIVE_WATER_WAVES == 1', water)
         self.assertIn('if (zephIsWater > 0.5)', vertex)
         self.assertIn('waterWorld', vertex)

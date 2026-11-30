@@ -48,12 +48,31 @@ value.ZEPH_FACE_LIGHTING_QUALITY.0=Off
 value.ZEPH_FACE_LIGHTING_QUALITY.1=Low
 value.ZEPH_FACE_LIGHTING_QUALITY.2=Balanced
 value.ZEPH_FACE_LIGHTING_QUALITY.3=High
-option.ZEPH_FACE_LIGHTING_QUALITY.comment=Controls analytical face-orientation lighting quality.
+option.ZEPH_FACE_LIGHTING_QUALITY.comment=Distinguishes direct sun from ambient sky light. High also adds a directional moon key. Does not cast shadows.
 
 option.ZEPH_MATERIAL_QUALITY=Material separation
 value.ZEPH_MATERIAL_QUALITY.0=Off
-value.ZEPH_MATERIAL_QUALITY.1=On
-option.ZEPH_MATERIAL_QUALITY.comment=Enables the bounded analytical material-response approximation.
+value.ZEPH_MATERIAL_QUALITY.1=Diffuse and foliage
+value.ZEPH_MATERIAL_QUALITY.2=With solid highlights
+option.ZEPH_MATERIAL_QUALITY.comment=Separates vegetation and selected blocks. High and Ultra can add a near-field highlight to selected solid materials.
+
+option.ZEPH_NIGHT_BRIGHTNESS=Outdoor night terrain
+value.ZEPH_NIGHT_BRIGHTNESS.0=Darker
+value.ZEPH_NIGHT_BRIGHTNESS.1=Natural
+value.ZEPH_NIGHT_BRIGHTNESS.2=Brighter
+option.ZEPH_NIGHT_BRIGHTNESS.comment=Changes outdoor terrain ambient light at night when Directional lighting is Balanced or High. Does not lift unlit caves.
+
+option.ZEPH_CAVE_DARKNESS=Cave darkness
+value.ZEPH_CAVE_DARKNESS.0=Vanilla lightmap
+value.ZEPH_CAVE_DARKNESS.1=Deep
+value.ZEPH_CAVE_DARKNESS.2=Deeper
+option.ZEPH_CAVE_DARKNESS.comment=Darkens unlit Overworld terrain and hands under cover. The adjustment fades out near skylight, torchlight, or with Night Vision.
+
+option.ZEPH_CLOUD_COVERAGE=Cloud coverage
+value.ZEPH_CLOUD_COVERAGE.0=Sparse
+value.ZEPH_CLOUD_COVERAGE.1=Natural
+value.ZEPH_CLOUD_COVERAGE.2=Full
+option.ZEPH_CLOUD_COVERAGE.comment=Controls the procedural coverage inside the existing cloud mesh at cloud tier 2 or above. Rain still increases coverage.
 
 option.ZEPH_FOG_QUALITY=Cloud fog
 value.ZEPH_FOG_QUALITY.0=Lite
@@ -107,3 +126,27 @@ option.ZEPH_UNDERWATER_QUALITY=Underwater atmosphere
 value.ZEPH_UNDERWATER_QUALITY.0=Off
 value.ZEPH_UNDERWATER_QUALITY.1=On
 option.ZEPH_UNDERWATER_QUALITY.comment=Enables a bounded underwater absorption and fog approximation.
+
+option.ZEPH_TWILIGHT_STRENGTH=Twilight colour
+value.ZEPH_TWILIGHT_STRENGTH.0=Off
+value.ZEPH_TWILIGHT_STRENGTH.1=Natural
+value.ZEPH_TWILIGHT_STRENGTH.2=Extended
+option.ZEPH_TWILIGHT_STRENGTH.comment=Controls sunrise and sunset tint across sky, fog, lighting, clouds and water in the Overworld. Low or higher.
+
+option.ZEPH_BLOCK_LIGHT_WARMTH=Local light warmth
+value.ZEPH_BLOCK_LIGHT_WARMTH.0=Off
+value.ZEPH_BLOCK_LIGHT_WARMTH.1=Natural
+value.ZEPH_BLOCK_LIGHT_WARMTH.2=Warm
+option.ZEPH_BLOCK_LIGHT_WARMTH.comment=Warms block-lit surfaces and the hand. Requires directional lighting. Off removes this colour adjustment.
+
+option.ZEPH_WATER_REFLECTION=Water reflection
+value.ZEPH_WATER_REFLECTION.0=Off
+value.ZEPH_WATER_REFLECTION.1=Natural
+value.ZEPH_WATER_REFLECTION.2=Strong
+option.ZEPH_WATER_REFLECTION.comment=Controls sky reflection and celestial highlights on Zepholume water. Off retains transmission and can still show water movement.
+
+option.ZEPH_WIND_STRENGTH=Vegetation wind
+value.ZEPH_WIND_STRENGTH.0=Off
+value.ZEPH_WIND_STRENGTH.1=Gentle
+value.ZEPH_WIND_STRENGTH.2=Breezy
+option.ZEPH_WIND_STRENGTH.comment=Controls motion of mapped Overworld plants and leaves on Low or higher. Off removes the animation.

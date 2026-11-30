@@ -23,7 +23,7 @@ $sourceManifest = [ordered]@{
     evidenceScope = 'Hashes bind these generated standalone variants to the current Zepholume source tree. They do not emulate Iris/Oculus preprocessing or establish loader compilation.'
     files = @($sourceFiles | ForEach-Object {
         [ordered]@{
-            path = $_.FullName.Substring($sourceRoot.Length + 1).Replace('\\','/')
+            path = $_.FullName.Substring($sourceRoot.Length + 1).Replace('\','/')
             sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
         }
     })

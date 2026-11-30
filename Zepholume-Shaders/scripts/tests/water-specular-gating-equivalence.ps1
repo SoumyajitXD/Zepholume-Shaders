@@ -15,7 +15,7 @@ foreach ($pair in @(
     @($water, 'if (sunWeight > 0.0)'),
     @($water, 'if (daylight < 1.0)'),
     @($water, 'if (moonWeight > 0.0)'),
-    @($water, 'celestialSpecular *= skyExposure;'),
+    @($water, 'celestialSpecular *= skyExposure * glintStrength;'),
     @($common, 'zephSaturate(sunElevation * 6.0 + 0.1) * (1.0 - 0.85 * zephSaturate(weather))'),
     @($common, 'zephSaturate(moonElevation * 6.0 + 0.1) * (1.0 - 0.85 * zephSaturate(weather))')
 )) { if (-not $pair[0].Contains($pair[1])) { throw "Water gating source contract missing: $($pair[1])" } }

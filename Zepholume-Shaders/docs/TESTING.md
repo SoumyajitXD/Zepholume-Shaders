@@ -1,13 +1,32 @@
-# Manual testing
+# Testing
 
-1. Back up target instance shader configuration; copy the ZIP into `shaderpacks` without overwriting other packs.
-2. Test Iris/Sodium, then Oculus with its version-compatible renderer independently. Select Ultra Lite and Balanced and reload after each.
-3. Test terrain/cutouts/translucency, water/lava, entities, block entities, item entities, particles, hand, translucent held items, glint, damage, border, selection outline, clouds, sun/moon/stars, rain/snow, underwater, blindness/darkness, and night vision.
-4. Change Overworld, Nether, End; test caves and unknown modded blocks/entities.
-5. For sky/cloud retest, capture identical noon, sunset, midnight, rain, below-cloud, and above-cloud views with clouds Fast, Fancy, and Off where available. Confirm sun/moon edges, stars, horizon continuity, and no cloud alpha halo.
-5. Change resolution, fullscreen, resource packs, and profiles; inspect full `latest.log` for compiler, OpenGL, fallback, or reload warnings.
-6. Restore changed configuration unless the instance is dedicated to development.
+## Offline checks
 
-Current status: no instance was changed or launched during the 2026-07-30 verification attempt. See `RUNTIME_RESULTS.md` before treating this checklist as completed.
+Run from the `Zepholume-Shaders` directory with PowerShell 7 and Python 3:
 
-For performance comparison, hold world, camera, time, weather, resolution, render/simulation distance, packs, mods, VSync/FPS cap, JVM, and warm-up constant. Record average FPS, 1% low, frame-time consistency, GPU utilisation, VRAM, reload time, and defects. F3 FPS is only a rough signal.
+```powershell
+pwsh -NoLogo -NoProfile -File ./scripts/validate.ps1
+pwsh -NoLogo -NoProfile -File ./scripts/tests/math-regression.ps1
+python ./scripts/tests/test_water_ripple_contract.py
+```
+
+Run the package validator with `-Package ./dist/Zepholume-Shaders-1.0.9.zip` after building from a clean Git checkout. It checks that the ZIP contains the expected shader inventory and matching bytes.
+
+To preprocess, compile, and link the standalone variants with an installed trusted `glslangValidator`, run the following in PowerShell. Use a fresh `./artifacts/compiled-variants` output directory for each generation, or specify matching alternate paths with `-OutputRoot` and `-VariantRoot`.
+
+```powershell
+$validator = (Get-Command glslangValidator -CommandType Application).Source
+./scripts/generate-compiled-variants.ps1 -Validator $validator
+./scripts/validate-glsl.ps1 -Validator $validator -WarningsAsErrors
+```
+
+The scripts also accept WSL and Linux CI backends through `-ValidatorMode`. Standalone checks cover the generated source under the declared loader macro models. See the [compatibility matrix](COMPATIBILITY_MATRIX.md) for runtime status.
+
+## Manual runtime checklist
+
+1. Record the ZIP SHA-256, Minecraft version, loader version, renderer, and GPU/driver. Install the pack in a dedicated test instance and try Balanced and Ultra. Check all five profiles when qualifying the settings menu.
+2. Inspect Overworld terrain in daylight, twilight, and at night. Include exposed slopes, shelter, caves, and torchlight. Check classified emissive blocks and the Cave darkness settings with and without Night Vision.
+3. Compare open and sheltered rivers, waterfall seams, underwater fog, and weather. Check cloud lighting and horizon continuity in clear and rainy conditions.
+4. Check the Nether and End, including translucent materials, hands, entities, and loader program fallbacks. Retain `latest.log` and patched shader output when investigating a failure.
+
+For matched performance comparisons, hold the world, camera, time, weather, resolution, render and simulation distances, loader, graphics settings, and warm-up constant. Record frame times as described in the [benchmark protocol](BENCHMARK_PROTOCOL.md).

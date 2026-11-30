@@ -28,10 +28,11 @@ function SmoothReciprocalFloat32([double]$x, [double]$edge0, [double]$inverseRan
 function Daylight([double]$elevation) { return SmoothReference $elevation -0.16 0.18 }
 function Twilight([double]$elevation) { return 1.0 - (SmoothReference ([Math]::Abs($elevation)) 0.06 0.34) }
 function OpenAirFog([double]$Linear, [double]$ViewY, [double]$Rain) {
-    $clearExtinction = $Linear * $Linear
-    $overcastExtinction = $Linear * (2.0 - $Linear)
-    $weight = (Clamp01 $Rain) * 0.50 + (1.0 - (Clamp01 ([Math]::Abs($ViewY)))) * 0.20
-    return $clearExtinction * (1.0 - $weight) + $overcastExtinction * $weight
+    $horizon = 1.0 - (Clamp01 ([Math]::Abs($ViewY)))
+    $weather = Clamp01 $Rain
+    $clearDensity = 0.18 + 0.50 * $horizon * $horizon
+    $density = $clearDensity + (1.72 - $clearDensity) * $weather * (2.0 - $weather)
+    return $Linear * ($Linear + $density * (1.0 - $Linear))
 }
 function WaterDecode([double]$display) { $v = [Math]::Max(0.0, $display); return $v * $v }
 function WaterEncode([double]$linear) { return [Math]::Sqrt([Math]::Max(0.0, $linear)) }
@@ -45,6 +46,7 @@ $fog = Get-Content -LiteralPath (Join-Path $projectRoot 'shaders/lib/fog.glsl') 
 $atmosphere = Get-Content -LiteralPath (Join-Path $projectRoot 'shaders/lib/atmosphere.glsl') -Raw
 $cloudFragment = Get-Content -LiteralPath (Join-Path $projectRoot 'shaders/lib/cloud_fragment.glsl') -Raw
 $materials = Get-Content -LiteralPath (Join-Path $projectRoot 'shaders/lib/materials.glsl') -Raw
+$colour = Get-Content -LiteralPath (Join-Path $projectRoot 'shaders/lib/color.glsl') -Raw
 $fragment = Get-Content -LiteralPath (Join-Path $projectRoot 'shaders/lib/fragment.glsl') -Raw
 $vertex = Get-Content -LiteralPath (Join-Path $projectRoot 'shaders/lib/vertex.glsl') -Raw
 $skyFragment = Get-Content -LiteralPath (Join-Path $projectRoot 'shaders/lib/sky_fragment.glsl') -Raw
@@ -60,7 +62,8 @@ function Read-ShaderFloatConstant([string]$Name) {
 # its input offset, bounded transfer, and cubic curve rather than a copied value.
 $skyExposure = [regex]::Match($common, '(?s)float\s+zephSkyExposure\s*\(float\s+skyLight\)\s*\{\s*float\s+t\s*=\s*zephSaturate\s*\(\s*\(skyLight\s*-\s*0\.04\)\s*\*\s*([0-9]+(?:\.[0-9]+)?)\s*\)\s*;\s*return\s+t\s*\*\s*t\s*\*\s*\(3\.0\s*-\s*2\.0\s*\*\s*t\)\s*;\s*\}')
 if (-not $skyExposure.Success -or
-    $lighting -notmatch 'vec2\s+levels\s*=\s*zephLightingLevels\s*\(\s*lightCoord\s*\)\s*;\s*float\s+sky\s*=\s*zephSkyExposure\s*\(\s*levels\.y\s*\)' -or
+    $lighting -notmatch 'float\s+zephSceneSkyWeightFromLevels\s*\(vec2\s+levels\)\s*\{\s*float\s+sky\s*=\s*zephSkyExposure\s*\(\s*levels\.y\s*\)' -or
+    $lighting -notmatch 'vec2\s+levels\s*=\s*zephLightingLevels\s*\(\s*lightCoord\s*\)\s*;\s*float\s+skyWeight\s*=\s*zephSceneSkyWeightFromLevels\(levels\)' -or
     $fragment -notmatch 'zephSkyExposure\s*\(\s*zephLightingLevels\s*\(\s*zephLightCoord\s*\)\.y\s*\)') {
     throw 'Lighting transfer regression: scene and water exposure must use normalized lightmap levels.'
 }
@@ -116,11 +119,11 @@ foreach ($elevation in @(-0.40, -0.34, -0.10, 0.06, 0.20, 0.34, 0.40)) {
 
 # Clear/overcast extinction shapes the interior while preserving the loader
 # endpoints. Rain saturates and vertical views contribute less horizon haze.
-if ($atmosphere -notmatch 'clearExtinction\s*=\s*linear\s*\*\s*linear;' -or
-    $atmosphere -notmatch 'overcastExtinction\s*=\s*linear\s*\*\s*\(2\.0\s*-\s*linear\);' -or
-    $atmosphere -notmatch 'horizon\s*=\s*1\.0\s*-\s*zephSaturate\(abs\(viewDirectionY\)\);' -or
+if ($atmosphere -notmatch 'horizontalPath\s*=\s*1\.0\s*-\s*zephSaturate\(abs\(elevation\)\);' -or
+    $atmosphere -notmatch 'clearDensity\s*=\s*0\.18\s*\+\s*0\.50\s*\*\s*horizontalPath\s*\*\s*horizontalPath;' -or
     $atmosphere -notmatch 'weather\s*=\s*zephSaturate\(rain\);' -or
-    $atmosphere -notmatch 'return\s+mix\(clearExtinction,\s*overcastExtinction,\s*weather\s*\*\s*0\.50\s*\+\s*horizon\s*\*\s*0\.20\);') {
+    $atmosphere -notmatch 'density\s*=\s*mix\(clearDensity,\s*1\.72,\s*weather\s*\*\s*\(2\.0\s*-\s*weather\)\);' -or
+    $atmosphere -notmatch 'return\s+progress\s*\*\s*\(progress\s*\+\s*density\s*\*\s*\(1\.0\s*-\s*progress\)\);') {
     throw 'Fog regression: open-air extinction must use its bounded weather and horizon controls.'
 }
 foreach ($viewY in @(-1.0, -0.5, 0.0, 0.5, 1.0)) {
@@ -138,32 +141,26 @@ foreach ($viewY in @(-1.0, -0.5, 0.0, 0.5, 1.0)) {
         }
     }
 }
-Assert-Near 'overcast horizon midpoint' (OpenAirFog 0.5 0.0 1.0) 0.60 1e-12 | Out-Null
-Assert-Near 'clear vertical midpoint' (OpenAirFog 0.5 1.0 0.0) 0.25 1e-12 | Out-Null
+Assert-Near 'overcast horizon midpoint' (OpenAirFog 0.5 0.0 1.0) 0.68 1e-12 | Out-Null
+Assert-Near 'clear vertical midpoint' (OpenAirFog 0.5 1.0 0.0) 0.295 1e-12 | Out-Null
 Assert-Near 'excess rain saturates' (OpenAirFog 0.5 0.0 2.0) (OpenAirFog 0.5 0.0 1.0) 1e-12 | Out-Null
 Assert-Near 'negative rain saturates' (OpenAirFog 0.5 0.0 -2.0) (OpenAirFog 0.5 0.0 0.0) 1e-12 | Out-Null
 # Every immersed medium must reach the loader's fog endpoint. Water may reach
 # it slightly earlier by profile, but rain and view angle must not weaken it.
 $fogFactorSource = [regex]::Match($fog, '(?s)float\s+zephFogFactor\s*\([^)]*\)\s*\{.*?\n\}').Value
 if ($fogFactorSource -notmatch 'if\s*\(\s*isEyeInWater\s*>=\s*1\s*\)' -or
-    $fogFactorSource -notmatch 'mediumRange\s*=\s*fogEnd\s*-\s*fogStart\s*;' -or
-    $fogFactorSource -notmatch 'if\s*\(\s*mediumRange\s*<=\s*0\.0\s*\)\s*return\s+d\s*>=\s*fogStart\s*\?\s*1\.0\s*:\s*0\.0\s*;' -or
-    $fogFactorSource -notmatch 'factor\s*=\s*zephSaturate\s*\(\s*\(d\s*-\s*fogStart\)\s*/\s*mediumRange\s*\)' -or
+    $fogFactorSource -notmatch 'factor\s*=\s*zephFogProgress\(d\)\s*;' -or
     $fogFactorSource -notmatch 'return\s+zephSaturate\s*\(\s*factor\s*\)\s*;' -or
     $fogFactorSource.IndexOf('if (isEyeInWater >= 1)') -gt $fogFactorSource.IndexOf('zephAtmosphereFactor(')) {
     throw 'Fog regression: immersed media must use the loader distance range before open-air atmosphere.'
 }
-foreach ($sourceCase in @(
-    @{ Name = 'open air'; Text = $atmosphere; Function = 'zephAtmosphereFactor'; Distance = 'distance' },
-    @{ Name = 'cloud'; Text = $cloudFragment; Function = 'zephCloudFogFactor'; Distance = 'distance' }
-)) {
-    $body = [regex]::Match($sourceCase.Text, "(?s)float\s+$($sourceCase.Function)\s*\([^)]*\)\s*\{.*?\n\}").Value
-    if ($body -notmatch 'range\s*=\s*fogEnd\s*-\s*fogStart\s*;' -or
-        $body -notmatch 'if\s*\(\s*range\s*<=\s*0\.0\s*\)\s*return\s+distance\s*>=\s*fogStart\s*\?\s*1\.0\s*:\s*0\.0\s*;' -or
-        $body -notmatch 'distance\s*-\s*fogStart\s*\)\s*/\s*range' -or
-        $body -match 'max\s*\(\s*fogStart\s*,\s*1\.0\s*\)') {
-        throw "Fog regression: $($sourceCase.Name) must preserve positive loader ranges and guard invalid ranges."
-    }
+$progressSource = [regex]::Match($atmosphere, '(?s)float\s+zephFogProgress\s*\([^)]*\)\s*\{.*?\n\}').Value
+if ($progressSource -notmatch 'range\s*=\s*fogEnd\s*-\s*fogStart\s*;' -or
+    $progressSource -notmatch 'if\s*\(\s*range\s*<=\s*0\.0\s*\)\s*return\s+distance\s*>=\s*fogStart\s*\?\s*1\.0\s*:\s*0\.0\s*;' -or
+    $progressSource -notmatch 'distance\s*-\s*fogStart\s*\)\s*/\s*range' -or
+    $atmosphere -notmatch 'zephAirExtinction\(zephFogProgress\(distance\)' -or
+    $cloudFragment -notmatch 'cloudFog\s*=\s*zephFogProgress\(distance\)') {
+    throw 'Fog regression: both clouds and terrain must preserve loader range endpoints.'
 }
 foreach ($medium in @(1, 2, 3)) {
     foreach ($tier in @(0, 1, 2, 3, 4)) {
@@ -199,7 +196,7 @@ foreach ($range in @(@(0.0, 0.5), @(0.0, 0.000001), @(-0.5, 0.5))) {
     $start = $range[0]; $end = $range[1]
     $midpoint = ($start + $end) / 2.0
     $linear = Clamp01 (($midpoint - $start) / ($end - $start))
-    Assert-Near "open-air positive midpoint $start..$end" (OpenAirFog $linear 0.0 0.0) 0.35 0.000000000001 | Out-Null
+    Assert-Near "open-air positive midpoint $start..$end" (OpenAirFog $linear 0.0 0.0) 0.42 0.000000000001 | Out-Null
     Assert-Near "cloud positive midpoint $start..$end" $linear 0.5 0.000000000001 | Out-Null
     Assert-Near "positive endpoint $start..$end" (Clamp01 (($end - $start) / ($end - $start))) 1.0 0.0 | Out-Null
 }
@@ -214,7 +211,7 @@ foreach ($lobe in @(0.0, 0.00001, 0.12, 0.5, 0.99999, 1.0)) {
         }
     }
 }
-if ($water -notmatch 'sunSpecFactor\s*=\s*zephSpecularLobe\s*\(\s*sunNdotH\s*\)\s*\*\s*sunWeight\s*;' -or
+if ($water -notmatch 'sunSpecFactor\s*=\s*zephWaterSpecularLobe\(sunNdotH,\s*mix\(0\.07,\s*0\.36,\s*storm\)\)\s*\*\s*sunWeight\s*;' -or
     $water -notmatch 'moonSpecFactor\s*=\s*zephSpecularLobe\s*\(\s*moonNdotH\s*\)\s*\*\s*moonWeight\s*;') {
     throw 'Water optimization regression: celestial lobes must reuse the already computed weights.'
 }
@@ -253,7 +250,7 @@ if ($fog -match 'ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY\s*>=\s*2' -or $materials -mat
 if ($fog -notmatch 'isEyeInWater\s*>=\s*2') { throw 'Fog regression: lava and powdered snow must retain loader fog colour.' }
 if ($blockProperties -notmatch '(?m)^block\.10001\s*=\s*minecraft:water\s*$') { throw 'Water routing regression: pack-local ID 10001 must map only to minecraft:water.' }
 if ($vertex -notmatch 'mc_Entity\.x\s*-\s*10001\.0' -or $vertex -notmatch 'if\s*\(\s*zephIsWater\s*>\s*0\.5\s*\)') { throw 'Water routing regression: only classified water may be displaced.' }
-if ($fragment -notmatch 'zephIsWater\s*>\s*0\.5\s*\?\s*zephWaterSurfaceLinear') { throw 'Water routing regression: non-water translucent terrain must bypass water shading.' }
+if ($fragment -notmatch 'if\s*\(\s*zephIsWater\s*>\s*0\.5\s*\)\s*\{[^}]*\blinear\s*=\s*zephWaterSurfaceLinear') { throw 'Water routing regression: non-water translucent terrain must bypass water shading.' }
 if ($vertex -notmatch 'gl_TextureMatrix\s*\[\s*0\s*\]\s*\*\s*gl_MultiTexCoord0') { throw 'Texture-coordinate regression: generic textured programs must apply texture matrix 0.' }
 if ($skyFragment -notmatch 'skyDir\s*=\s*zephSafeNormalize\s*\(\s*zephSkyViewPosition\s*\)') { throw 'Sky regression: interpolated sky directions must be normalized before angular calculations.' }
 
@@ -272,5 +269,22 @@ foreach ($case in @(
 )) {
     $lit = [double][single]([single]$case.Albedo * [single]$case.Lightmap)
     Assert-Near "lightmap irradiance $($case.Name)" $lit $case.Expected 0.0000001 | Out-Null
+}
+if ($lighting -notmatch 'if\s*\(skyWeight\s*<=\s*0\.0\)\s*return\s+lit;' -or
+    $colour -notmatch 'linear\s*\*=\s*1\.0\s*-\s*excess\s*\*\s*excess\s*/\s*\(peak\s*\*\s*\(0\.22\s*\+\s*excess\)\)') {
+    throw 'Terrain regression: the skylight gate or hue-preserving highlight shoulder is missing.'
+}
+if ($lighting -notmatch 'keyExposure\s*=\s*smoothstep\(10\.0 / 15\.0, 14\.0 / 15\.0, levels\.y\)' -or
+    $lighting -notmatch 'if\s*\(night > 0\.0 && keyExposure > 0\.0\)' -or
+    $lighting -notmatch 'reduction \* sheltered \* unlit \* \(1\.0 - zephSaturate\(nightVision\)\)' -or
+    $water -notmatch 'openNight\s*=\s*\(1\.0 - daylight\) \* skyExposure \* frontVisibility') {
+    throw 'Phase 2 regression: indoor key lighting, night water, or cave darkness lost its exposure gate.'
+}
+$previous = 0.0
+foreach ($peak in @(0.0, 0.30, 0.77999, 0.78, 0.78001, 0.90, 1.0, 1.5, 2.0, 4.0)) {
+    $excess = [Math]::Max(0.0, $peak - 0.78)
+    $mapped = if ($excess -gt 0.0) { $peak * (1.0 - $excess * $excess / ($peak * (0.22 + $excess))) } else { $peak }
+    if ($mapped -lt $previous -or $mapped -ge 1.0 -or $mapped -gt $peak) { throw "Unbounded or nonmonotone terrain highlight at $peak" }
+    $previous = $mapped
 }
 Write-Host ('Math regression tests passed. Maximum smoothstep absolute errors: ' + (($maxErrors.GetEnumerator() | ForEach-Object { "$($_.Key)=$([string]::Format('{0:E3}', $_.Value))" }) -join '; ') + '; water float32 old/new=' + [string]::Format('{0:E3}', $waterRoundTripError) + '; specular weight reuse float32=' + [string]::Format('{0:E3}', $specularReuseMaxError))

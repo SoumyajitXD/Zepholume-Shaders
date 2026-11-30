@@ -7,15 +7,11 @@ varying vec4 zephCloudVertexColour;
 varying vec3 zephCloudViewPosition;
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END) && ZEPH_EFFECTIVE_CLOUD_QUALITY > 0 && ZEPH_EFFECTIVE_CLOUD_TIER >= 1
 varying float zephCloudNormalUp;
-// Low clouds need only two draw-uniform solar weights. Evaluate them per
-// vertex instead of repeating direction normalization across cloud pixels.
-#if ZEPH_EFFECTIVE_CLOUD_TIER == 1
 uniform vec3 sunPosition;
-varying vec2 zephCloudSolar;
-#endif
+flat varying vec4 zephCloudSun;
 #if ZEPH_EFFECTIVE_CLOUD_TIER >= 2
-uniform vec3 sunPosition;
 varying float zephCloudSunFacing;
+flat varying vec2 zephCloudPlanarSun;
 #endif
 #endif
 
@@ -29,14 +25,13 @@ void main() {
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END) && ZEPH_EFFECTIVE_CLOUD_QUALITY > 0 && ZEPH_EFFECTIVE_CLOUD_TIER >= 1
     vec3 cloudNormal = zephSafeNormalize(gl_NormalMatrix * gl_Normal);
     vec3 worldUp = zephWorldUpView();
+    vec3 sunDir = zephSafeNormalize(sunPosition);
     zephCloudNormalUp = zephSaturate(dot(cloudNormal, worldUp) * 0.5 + 0.5);
-#if ZEPH_EFFECTIVE_CLOUD_TIER == 1
-    float solarElevation = dot(zephSafeNormalize(sunPosition), worldUp);
-    zephCloudSolar = vec2(zephDaylightFromElevation(solarElevation), solarElevation);
-#endif
+    zephCloudSun = vec4(sunDir, dot(sunDir, worldUp));
 #if ZEPH_EFFECTIVE_CLOUD_TIER >= 2
     // Facet illumination is evaluated per vertex on the existing cloud mesh.
-    zephCloudSunFacing = clamp(dot(cloudNormal, zephSafeNormalize(sunPosition)) * 0.5 + 0.5, 0.0, 1.0);
+    zephCloudSunFacing = zephSaturate(dot(cloudNormal, sunDir) * 0.5 + 0.5);
+    zephCloudPlanarSun = vec2(dot(sunDir, gbufferModelView[0].xyz), dot(sunDir, gbufferModelView[2].xyz));
 #endif
 #endif
     gl_Position = gl_ProjectionMatrix * viewPosition;

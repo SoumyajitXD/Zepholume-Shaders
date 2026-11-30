@@ -24,7 +24,8 @@ def source_contract(water_source, vertex_source):
     ):
         if required not in water_source:
             raise ValueError('swell contract: ' + required)
-    if 'position = zephMoveWater(position, waterWorld);' not in vertex_source:
+    if ('vec4 displaced = zephMoveWater(position, waterWorld);' not in vertex_source or
+            'viewPosition += gl_ModelViewMatrix[1] * (displaced.y - position.y);' not in vertex_source):
         raise ValueError('swell is not applied to water geometry')
 
 

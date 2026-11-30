@@ -3,14 +3,19 @@
 #include "/lib/profile.glsl"
 #include "/lib/common.glsl"
 #include "/lib/water.glsl"
-#if defined(ZEPH_TERRAIN_PROGRAM) && ZEPH_EFFECTIVE_PROFILE_TIER > 0
-uniform mat4 gbufferModelViewInverse;
-uniform vec3 cameraPosition;
+#if defined(ZEPH_TERRAIN_PROGRAM) && ZEPH_EFFECTIVE_PROFILE_TIER > 0 && ZEPH_WIND_STRENGTH > 0 && !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
+#define ZEPH_VEGETATION_WIND
+#endif
+#if defined(ZEPH_TERRAIN_PROGRAM) && (defined(ZEPH_VEGETATION_WIND) || ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0)
 attribute vec4 mc_Entity;
-attribute vec2 mc_midTexCoord;
-#if ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0
+#endif
+#if defined(ZEPH_TERRAIN_PROGRAM) && ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0
 flat varying float zephTerrainMaterial;
 #endif
+#ifdef ZEPH_VEGETATION_WIND
+uniform mat4 gbufferModelViewInverse;
+uniform vec3 cameraPosition;
+attribute vec2 mc_midTexCoord;
 
 vec4 zephMoveFoliage(vec4 p) {
     float id = mc_Entity.x;
@@ -30,6 +35,9 @@ vec4 zephMoveFoliage(vec4 p) {
     float strength = 0.018;
 #if ZEPH_EFFECTIVE_PROFILE_TIER >= 2
     strength = 0.035 * (1.0 + 0.3 * clamp(rainStrength, 0.0, 1.0));
+#endif
+#if ZEPH_WIND_STRENGTH == 2
+    strength *= 1.35;
 #endif
     // A broad traveling gust varies bend across the landscape instead of
     // rocking all vegetation on a single axis in lockstep. Both harmonics
@@ -85,6 +93,7 @@ varying vec3 zephNormalView;
 varying vec3 zephViewDirection;
 void main() {
     vec4 position = gl_Vertex;
+    vec4 viewPosition = gl_ModelViewMatrix * position;
 #ifdef ZEPH_WATER_PROGRAM
 #if (ZEPH_EFFECTIVE_WATER_TIER > 0 && ZEPH_EFFECTIVE_WATER_QUALITY > 0) || (ZEPH_EFFECTIVE_WATER_TIER >= 2 && ZEPH_EFFECTIVE_WATER_WAVES == 1)
     zephIsWater = abs(mc_Entity.x - 10001.0) < 0.5 ? 1.0 : 0.0;
@@ -97,16 +106,18 @@ void main() {
     // Omit the material-dependent displacement branch entirely when waves
     // compile to an identity. Keep the material flag for fragment shading.
     if (zephIsWater > 0.5) {
-        vec2 waterWorld = zephWaterPhasePosition((gl_ModelViewMatrix * position).xyz);
-        position = zephMoveWater(position, waterWorld);
+        vec2 waterWorld = zephWaterPhasePosition(viewPosition.xyz);
+        vec4 displaced = zephMoveWater(position, waterWorld);
+        // The displacement is vertical and affine in view space. Reuse the
+        // transformed undisplaced position instead of multiplying it twice.
+        viewPosition += gl_ModelViewMatrix[1] * (displaced.y - position.y);
     }
 #endif
 #endif
-    vec4 viewPosition = gl_ModelViewMatrix * position;
-#if defined(ZEPH_TERRAIN_PROGRAM) && ZEPH_EFFECTIVE_PROFILE_TIER > 0
-#if ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0
-    zephTerrainMaterial = float(mc_Entity.x >= 10100.0 && mc_Entity.x <= 10103.0);
+#if defined(ZEPH_TERRAIN_PROGRAM) && ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0
+    zephTerrainMaterial = mc_Entity.x;
 #endif
+#ifdef ZEPH_VEGETATION_WIND
     viewPosition = zephMoveFoliage(viewPosition);
 #endif
 #if !defined(ZEPH_HAND_PROGRAM) && (ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY > 0 || ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0 || (defined(ZEPH_WATER_PROGRAM) && ZEPH_EFFECTIVE_WATER_TIER > 0 && ZEPH_EFFECTIVE_WATER_QUALITY > 0))

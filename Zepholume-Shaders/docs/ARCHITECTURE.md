@@ -2,29 +2,20 @@
 
 ## Render route
 
-Zepholume contains 24 GLSL 330 compatibility vertex/fragment program pairs. Every program writes only `gl_FragData[0]`; there are no composite, shadow, history, image, SSBO, compute, geometry, or tessellation paths. This is deliberate: all profiles retain bounded memory use and the direct paths avoid loader-dependent framebuffer choreography.
+The pack has 14 GLSL 330 compatibility vertex/fragment program pairs at the shader root, with a full set of wrappers in each of `world0` (Overworld), `world-1` (Nether), and `world1` (End). Each fragment program writes only `gl_FragData[0]`. The pack has no shadow maps, SSR, SSAO, bloom, temporal history, volumetrics, ray tracing, extra rendering buffers, compute, geometry or tessellation stages, image load/store, or SSBOs.
 
-- Generic terrain, entities, blocks, hand, weather, and water use `vertex.glsl` and `fragment.glsl`.
-- Sky and textured celestial geometry use `sky_vertex.glsl` and `sky_fragment.glsl`.
-- Clouds use their own vertex/fragment pair.
-- Nether and End wrapper pairs select a dimension tone while retaining the same shared route.
+- Terrain, entities, blocks, hands, weather, and water use `vertex.glsl` and `fragment.glsl`.
+- Sky and textured celestial geometry share dedicated sky libraries. Clouds use separate vertex and fragment libraries.
+- Dimension wrappers define the dimension and share the same implementations.
 
-## Shared libraries and colour spaces
+## Lighting, materials, and water
 
-`profile.glsl` is the sole quality-capability authority: it reads raw options, selects a Potato/Low/Balanced/High/Ultra baseline, and exports capped `ZEPH_EFFECTIVE_*` values. A lower override can disable/reduce work; it cannot enable work above the chosen profile. `settings.glsl` is raw bounded input only.
+The terrain route samples the vanilla lightmap, decodes to working colour space, applies bounded lighting and material responses, then grades, encodes and fogs the result. First-person hands use a separate grade. Overworld directional sunlight, higher-tier moon response, and hemispheric fill use skylight and surface orientation. Direct light attenuates under cover sooner than ambient fill. Classified emitters retain their lightmapped base colour. Optional cave darkening fades as skylight, block light, or Night Vision increases.
 
-The generic scene route is: sample and multiply vanilla vertex data → approximate display-to-working decode → face/material/weather response → bounded exposure, contrast, saturation, temperature, dimension tone, and rational highlight compression → display encode → atmosphere fog → source alpha. The complete scene grade now remains in working space, avoiding a redundant decode/encode cycle. First-person hand follows a separate low-saturation grade so a red hand cannot be amplified by the scene contrast path.
+The water program identifies water using mapped material IDs and flat interpolation. Glass and ice retain translucent scene shading. Active water uses an independent analytical lighting route. The reflection combines local skylight exposure with a tuned fourth-power grazing response through Balanced and a fifth-power response on High and Ultra. Surface displacement begins with Balanced. The rippled normal, twilight reflection tint, and front-facing celestial glints fade according to profile and exposure. Nether water omits the sky-reflection contribution. For an underwater camera, Potato preserves loader fog colour and higher profiles add a bounded tint.
 
-`colour_space.glsl`, `lighting.glsl`, `materials.glsl`, `weather.glsl`, `atmosphere.glsl`, `fog.glsl`, and `water.glsl` have guards and explicit responsibilities. The visual code uses no material-name guessing: ice-specific treatment awaits a safe material-ID path and is not faked from texture colour.
+## Atmosphere and profiles
 
-## Quality tiers
+The Overworld sky uses continuous twilight, elevation and horizon gradients, and rain-adjusted colour. Procedural cloud coverage and relief receive profile-dependent directional lighting. Textured sky geometry preserves the loader's celestial textures. Atmosphere fog uses the loader's distance range.
 
-Potato compiles out face, material, analytic cloud, water, weather, and analytic-sky helpers. Low enables their lowest direct-path tiers. Balanced raises face/material, cloud, and water quality. High and Ultra raise only bounded analytical tiers (water vertex motion, face response, cloud underside/sun response, and weather); they do not silently create a shadow or post-processing pipeline.
-
-Sky is a low-order elevation/horizon blend with continuous sun-elevation twilight, loader sky/fog colour integration, weather desaturation, and a direction-derived sun/moon halo on the untextured background. Textured celestial sprites remain intact for compatibility; this avoids treating their rectangular texture as a glow source. Clouds retain one texture sample and gain profile-gated underside/directional response. Water motion begins at Balanced (not Low), and water uses a tuned fourth-power Fresnel-inspired sky-reflection/transmission approximation through Balanced; High and Ultra intentionally use a fifth-power curve. It has no depth texture or SSR. Its 0.035 base reflectance is artistic tuning, not a physical-water claim.
-
-For an underwater camera, the ordinary fragment fog path reads the compatibility-surface `isEyeInWater` and `nightVision` uniforms. Low through Ultra keep loader `fogColor` as the anchor, apply a restrained red-reducing tint to the fog endpoint, and slightly strengthen the already monotonic fog factor. This is not volumetric lighting or Beer-Lambert attenuation: it adds no texture read, depth input, pass, or exponential/power operation. Potato preserves loader fog colour and does not compile this colour math.
-
-## Validation boundary
-
-Structural validation checks 48 stages, includes, guards, pair varyings, profile matrices, option ranges, and one-colour-output policy. Generated source expands includes and uses `glslangValidator -E` to evaluate all declared profiles, dimensions, and two loader macro models; it also rejects a Potato analytical-water/terrain-normal regression and celestial shading surviving a dimension wrapper. Standalone `glslangValidator` then compiles that evaluated corpus, but neither it nor the mocked portability matrix validates Iris/Oculus patched source, a real GPU, or visual output.
+`settings.glsl` declares the menu inputs. `profile.glsl` caps quality capabilities at the selected Potato, Low, Balanced, High, or Ultra baseline. Higher profiles increase analytical detail within the same direct rendering route. See the [profile guide](PROFILE_GUIDE.md) and [offline checks](TESTING.md).

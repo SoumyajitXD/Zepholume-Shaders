@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.9 — released
+
+- Reworked Overworld terrain lighting around directional sun, hemispheric ambient, and a higher-tier moon contribution. Direct light attenuates sooner under cover than ambient fill. Selected foliage and block materials respond to light direction. Classified emitters preserve their lightmapped appearance under cover.
+- Reshaped the Overworld sky gradient, twilight, terrain haze, and procedural cloud coverage and relief. Added controls for outdoor night terrain brightness, cloud coverage, and optional cave darkness.
+- Added distance-faded ripple layers and revised water glints and sky reflections. Water uses its own lighting route, including a quieter night palette for exposed water at Balanced and above. It retains flat water classification, view-space interpolation, and skylight-dependent reflection guards.
+- Added or updated regressions for sheltered lighting, cave attenuation, and existing water-material, ripple, and interpolation contracts. Preserved five profiles, Balanced as the default, and the direct one-colour-target layout.
+- Promoted the Dev 2 shader payload unchanged. No Minecraft visual or performance qualification is recorded for this release.
+
 ## 1.0.8 — finalized for local export 2026-11-25
 
 - Unified the Overworld horizon palette across sky, terrain fog, and clouds for smoother transitions at twilight and in rain. High and Ultra now use moon-directed cloud lighting and fade fine cloud detail at a distance.

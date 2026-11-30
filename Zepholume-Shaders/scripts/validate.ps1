@@ -140,7 +140,7 @@ if (Test-Path -LiteralPath $fragmentLibrary) {
     if ($fragmentSource -notmatch '#ifdef\s+ZEPH_LIGHTMAP_LIT_PROGRAM') {
         $errors.Add("Generic fragment path must gate the loader lightmap sampler to lit programs: $fragmentLibrary")
     }
-    if ($fragmentSource -notmatch 'zephIsWater\s*>\s*0\.5\s*\?\s*zephWaterSurfaceLinear') {
+    if ($fragmentSource -notmatch 'if\s*\(\s*zephIsWater\s*>\s*0\.5\s*\)\s*\{[^}]*\blinear\s*=\s*zephWaterSurfaceLinear') {
         $errors.Add("Translucent terrain must gate water shading by the classified water material: $fragmentLibrary")
     }
 }
@@ -234,14 +234,15 @@ foreach ($staleVersion in @('0.1.0-dev','0.2.0-dev')) {
         $errors.Add("Stale development version remains in release-facing metadata: $staleVersion")
     }
 }
-if ($properties -cnotmatch '\A# Zepholume Shaders V1\.0\.8\.') { $errors.Add('Shader properties must identify Zepholume Shaders V1.0.8.') }
-if ($changelog -notmatch '(?m)\A# Changelog\s+## 1\.0\.8 — finalized for local export \d{4}-\d{2}-\d{2}\r?$') { $errors.Add('Changelog must lead with the finalized V1.0.8 export heading.') }
+# V1.0.9 publishes the Dev 2 shader bytes unchanged, including this provenance comment.
+if ($properties -cnotmatch '\A# Zepholume Shaders V1\.0\.9-dev\.2\. ') { $errors.Add('Shader properties must retain the V1.0.9 Dev 2 payload identifier.') }
+if ($changelog -cnotmatch '(?m)\A# Changelog\s+## 1\.0\.9 — released(?: \d{4}-\d{2}-\d{2})?\r?$') { $errors.Add('Changelog must lead with the released V1.0.9 heading.') }
 if ($changelog -notmatch '(?m)^## 1\.0\.7 .+released') { $errors.Add('Changelog must contain the V1.0.7 released heading.') }
 if ($changelog -notmatch '(?m)^## 1\.0\.6 .+released') { $errors.Add('Changelog must contain the V1.0.6 released heading.') }
 if ($changelog -notmatch '(?m)^## 1\.0\.4 .+released') { $errors.Add('Changelog must contain the V1.0.4 released heading.') }
 if ($changelog -notmatch '(?m)^## 1\.0\.5-dev .+unreleased') { $errors.Add('Changelog must contain the V1.0.5 development heading.') }
 if ($changelog -notmatch '(?m)^## 1\.0\.6-dev-phase3 .+unreleased') { $errors.Add('Changelog must contain the V1.0.6 Phase 3 development heading.') }
-if ($readme -cnotmatch '\*\*Zepholume Shaders V1\.0\.8\.\*\*' -or $readme -cnotmatch '`Zepholume-Shaders-1\.0\.8\.zip`' -or $readme -match 'Zepholume-Shaders-1\.0\.8[-.]dev') { $errors.Add('README must identify Zepholume Shaders V1.0.8 and its final ZIP.') }
+if ($readme -cnotmatch '\*\*Zepholume Shaders V1\.0\.9\.?\*\*' -or $readme -cnotmatch '`Zepholume-Shaders-1\.0\.9\.zip`') { $errors.Add('README must identify Zepholume Shaders V1.0.9 and its final ZIP.') }
 $definitions = @{}
 foreach ($m in [regex]::Matches($settings, '(?m)^#define\s+(ZEPH_[A-Z_]+)\s+(\d+)\s*//\s*\[([^\]]+)\]')) { $definitions[$m.Groups[1].Value] = @($m.Groups[3].Value -split '\s+' | ForEach-Object {[int]$_}) }
 $options = @([regex]::Matches($properties, 'ZEPH_[A-Z_]+') | ForEach-Object Value | Sort-Object -Unique)

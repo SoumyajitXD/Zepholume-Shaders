@@ -22,18 +22,16 @@ vec2 zephLightingLevels(vec2 lightCoord) {
 // The lightmap remains authoritative; this cannot resolve occlusion. Reducing
 // the weight for block-lit surfaces avoids tinting local light as if it were
 // entirely sky illumination. No additive light is introduced.
-float zephSceneSkyWeight(vec2 lightCoord) {
-    vec2 levels = zephLightingLevels(lightCoord);
+float zephSceneSkyWeightFromLevels(vec2 levels) {
     float sky = zephSkyExposure(levels.y);
     float blockProtection = 1.0 - 0.55 * levels.x * (1.0 - 0.5 * levels.y);
     return sky * blockProtection;
 }
 
-vec3 zephBlockLightWarmth(vec3 linearColour, vec2 lightCoord, float daylight, float storm) {
-#if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY == 0
+vec3 zephBlockLightWarmthFromLevels(vec3 linearColour, vec2 levels, float daylight, float storm) {
+#if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY == 0 || (defined(ZEPH_BLOCK_LIGHT_WARMTH) && ZEPH_BLOCK_LIGHT_WARMTH == 0)
     return linearColour;
 #else
-    vec2 levels = zephLightingLevels(lightCoord);
     float blockLight = levels.x;
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
     // Allow an outdoor torch more influence after sunset or under cloud.
@@ -62,10 +60,98 @@ vec3 zephBlockLightWarmth(vec3 linearColour, vec2 lightCoord, float daylight, fl
     float strength = 0.55;
 #endif
 
-    vec3 warmTint = vec3(1.09, 0.985, 0.87);
+#if defined(ZEPH_BLOCK_LIGHT_WARMTH) && ZEPH_BLOCK_LIGHT_WARMTH == 2
+    const vec3 warmTint = vec3(1.16, 0.978, 0.78);
+#else
+    const vec3 warmTint = vec3(1.09, 0.985, 0.87);
+#endif
     return linearColour * mix(vec3(1.0), warmTint, warmthFactor * strength);
 #endif
 }
+
+vec3 zephBlockLightWarmth(vec3 linearColour, vec2 lightCoord, float daylight, float storm) {
+    return zephBlockLightWarmthFromLevels(linearColour, zephLightingLevels(lightCoord), daylight, storm);
+}
+
+#if ZEPH_CAVE_DARKNESS > 0 && !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END) && (defined(ZEPH_TERRAIN_PROGRAM) || defined(ZEPH_HAND_PROGRAM))
+float zephCaveLightMultiplier(vec2 lightCoord) {
+    vec2 levels = zephLightingLevels(lightCoord);
+    float sheltered = 1.0 - smoothstep(1.0 / 15.0, 5.0 / 15.0, levels.y);
+    float unlit = 1.0 - smoothstep(2.0 / 15.0, 9.0 / 15.0, levels.x);
+#if ZEPH_CAVE_DARKNESS == 2
+    const float reduction = 0.58;
+#else
+    const float reduction = 0.32;
+#endif
+    return 1.0 - reduction * sheltered * unlit * (1.0 - zephSaturate(nightVision));
+}
+#endif
+
+#if defined(ZEPH_TERRAIN_PROGRAM) && !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END) && (ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY > 0 || ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0)
+#define ZEPH_TERRAIN_SOLAR_LIGHTING
+
+vec3 zephTerrainSolarLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, float storm, float material, vec3 viewRay) {
+#if ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0
+    // Known light-emitting blocks retain their base lightmapped appearance
+    // even in enclosed rooms. The loader still determines their light level.
+    if (material == 10110.0) return linearColour;
+#endif
+    vec2 levels = zephLightingLevels(lightCoord);
+    float skyWeight = zephSceneSkyWeightFromLevels(levels);
+    vec3 worldUp = zephWorldUpView();
+    vec3 sunDir = zephSafeNormalize(sunPosition);
+    float sunElevation = dot(sunDir, worldUp);
+    float daylight = zephDaylightFromElevation(sunElevation);
+    float weather = zephSaturate(storm);
+    vec3 lit = zephBlockLightWarmthFromLevels(linearColour, levels, daylight, weather);
+    if (skyWeight <= 0.0) return lit;
+
+    float normalUp = clamp(dot(normal, worldUp), -1.0, 1.0);
+    float facingSun = clamp(dot(normal, sunDir), -1.0, 1.0);
+    // Diffuse sky reaches farther under eaves than direct sun or moon. Use
+    // the upper skylight levels for the key and retain ambient below them.
+    float keyExposure = smoothstep(10.0 / 15.0, 14.0 / 15.0, levels.y);
+    float solarWeight = daylight * zephSaturate(sunElevation * 5.0 + 0.08) *
+                        (1.0 - 0.82 * weather) * keyExposure;
+    float directFace = max(facingSun, 0.0);
+#if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY == 1
+    lit *= mix(1.0, 0.96 + 0.05 * normalUp + solarWeight * (0.25 * directFace - 0.08), skyWeight);
+#elif ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 2
+    float night = 1.0 - daylight;
+    float upper = max(normalUp, 0.0);
+    float lower = max(-normalUp, 0.0);
+    float twilight = zephClearTwilight(sunElevation, weather);
+    vec3 ambient = mix(vec3(0.84, 0.94, 1.12), vec3(0.82, 0.93, 1.06), daylight);
+#if ZEPH_NIGHT_BRIGHTNESS == 0
+    ambient *= 1.0 - 0.22 * night;
+#elif ZEPH_NIGHT_BRIGHTNESS == 2
+    ambient *= 1.0 + 0.30 * night;
+#endif
+    ambient *= 0.94 + 0.17 * upper - 0.15 * lower;
+    vec3 sunshine = mix(vec3(0.57, 0.47, 0.34), vec3(0.91, 0.38, 0.15), twilight);
+#if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 3
+    sunshine *= 1.15;
+    if (night > 0.0 && keyExposure > 0.0) {
+        vec3 moonDir = zephSafeNormalize(moonPosition);
+        float moonVisibility = zephSaturate(dot(moonDir, worldUp) * 6.0 + 0.1);
+        float moonKey = max(dot(normal, moonDir), 0.0) * moonVisibility * night *
+                        (1.0 - 0.64 * weather) * keyExposure;
+        ambient += vec3(0.055, 0.11, 0.21) * moonKey;
+    }
+#endif
+    vec3 outdoor = ambient + sunshine * (solarWeight * directFace);
+    outdoor = mix(outdoor, vec3(0.98 + 0.05 * normalUp), 0.50 * weather);
+    lit *= mix(vec3(1.0), outdoor, skyWeight);
+#endif
+
+#if ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0
+    if (material >= 10100.0 && material <= 10111.0) {
+        lit = zephTerrainMaterialResponse(lit, linearColour, normal, viewRay, sunDir, facingSun, normalUp, skyWeight, solarWeight, material);
+    }
+#endif
+    return lit;
+}
+#endif
 
 vec3 zephApplySceneLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, float storm) {
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY == 0
@@ -90,7 +176,8 @@ vec3 zephApplySceneLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, flo
     float sunElevation = dot(sunDir, worldUp);
     float daylight = zephDaylightFromElevation(sunElevation);
     float facing = zephSaturate(dot(normal, sunDir) * 0.5 + 0.5);
-    float skyWeight = zephSceneSkyWeight(lightCoord);
+    vec2 levels = zephLightingLevels(lightCoord);
+    float skyWeight = zephSceneSkyWeightFromLevels(levels);
     float weather = zephSaturate(storm);
 
     // Only the upper tiers shape moonlight. Low keeps the midpoint response
@@ -99,8 +186,10 @@ vec3 zephApplySceneLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, flo
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY == 1
     float nightFace = 0.955;
 #else
-    float moonFacing = zephSaturate(dot(normal, zephSafeNormalize(moonPosition)) * 0.5 + 0.5);
-    float nightFace = mix(0.91, 1.00, moonFacing);
+    vec3 moonDir = zephSafeNormalize(moonPosition);
+    float moonFacing = clamp(dot(normal, moonDir), -1.0, 1.0);
+    float moonAboveHorizon = zephSaturate(dot(moonDir, worldUp) * 6.0 + 0.1);
+    float nightFace = 0.955 + 0.045 * moonFacing * moonAboveHorizon;
 #endif
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 3
     float smoothSun = facing * facing * (3.0 - 2.0 * facing);
@@ -112,7 +201,7 @@ vec3 zephApplySceneLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, flo
     vec3 lit = linearColour * mix(1.0, rawCelestial, skyWeight);
 
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 2
-    float normalUp = dot(normal, worldUp);
+    float normalUp = clamp(dot(normal, worldUp), -1.0, 1.0);
     // Reduce the exposed-sky contribution to overhanging faces. Block-lit
     // interiors retain their lightmap colour and receive no celestial tint.
     float overhang = max(-normalUp, 0.0);
@@ -129,7 +218,7 @@ vec3 zephApplySceneLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, flo
     ambientTint = mix(ambientTint, duskColour, duskTint * 0.65);
     lit *= mix(vec3(1.0), ambientTint, skyWeight * 0.55);
 #endif
-    return zephBlockLightWarmth(lit, lightCoord, daylight, weather);
+    return zephBlockLightWarmthFromLevels(lit, levels, daylight, weather);
 #endif
 }
 

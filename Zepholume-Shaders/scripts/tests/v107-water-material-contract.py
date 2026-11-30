@@ -28,9 +28,9 @@ def check(properties, vertex, fragment):
     for label, source in [('vertex', vertex), ('fragment', fragment)]:
         if not re.search(r'\bflat\s+varying\s+float\s+zephIsWater\s*;', source):
             raise ValueError(label + ' water classification is not flat')
-    if not re.search(r'if\s*\(\s*zephIsWater\s*>\s*0\.5\s*\)\s*\{\s*vec2\s+waterWorld\s*=\s*zephWaterPhasePosition\([^;]+\);\s*position\s*=\s*zephMoveWater\(position,\s*waterWorld\)', vertex):
+    if not re.search(r'if\s*\(\s*zephIsWater\s*>\s*0\.5\s*\)\s*\{\s*vec2\s+waterWorld\s*=\s*zephWaterPhasePosition\(viewPosition\.xyz\);\s*vec4\s+displaced\s*=\s*zephMoveWater\(position,\s*waterWorld\)[^}]*viewPosition\s*\+=\s*gl_ModelViewMatrix\[1\]\s*\*\s*\(displaced\.y\s*-\s*position\.y\)', vertex):
         raise ValueError('water displacement is not material gated')
-    if not re.search(r'zephIsWater\s*>\s*0\.5\s*\?\s*zephWaterSurfaceLinear\s*\(', fragment):
+    if not re.search(r'if\s*\(\s*zephIsWater\s*>\s*0\.5\s*\)\s*\{[^}]*\blinear\s*=\s*zephWaterSurfaceLinear\s*\(', fragment):
         raise ValueError('water surface treatment is not material gated')
 
 
@@ -45,7 +45,7 @@ def main():
         ('vertex flat', properties, vertex.replace('flat varying float zephIsWater;', 'varying float zephIsWater;'), fragment, 'vertex water classification is not flat'),
         ('fragment flat', properties, vertex, fragment.replace('flat varying float zephIsWater;', 'varying float zephIsWater;'), 'fragment water classification is not flat'),
         ('displacement gate', properties, vertex.replace('if (zephIsWater > 0.5)', 'if (true)'), fragment, 'displacement is not material gated'),
-        ('surface gate', properties, vertex, fragment.replace('zephIsWater > 0.5\n        ? zephWaterSurfaceLinear', 'true\n        ? zephWaterSurfaceLinear'), 'surface treatment is not material gated'),
+        ('surface gate', properties, vertex, fragment.replace('if (zephIsWater > 0.5)', 'if (true)'), 'surface treatment is not material gated'),
     ]
     for name, p, v, f, expected in mutations:
         try:

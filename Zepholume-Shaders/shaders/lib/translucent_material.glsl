@@ -10,7 +10,9 @@ vec3 zephTranslucentResponse(vec3 colour, vec3 normal, vec3 viewDirection, float
     if (material < 0.5) return colour;
     vec3 view = zephSafeNormalize(viewDirection);
     float grazing = 1.0 - clamp(abs(dot(normal, view)), 0.0, 1.0);
-    grazing *= grazing;
+    // Missing normals and coincident rays have no valid grazing angle.
+    float facingConfidence = clamp(dot(normal, normal) * dot(view, view), 0.0, 1.0);
+    grazing *= grazing * facingConfidence;
     // Interpolate toward a neutral, lightly coloured edge in proportion to
     // already-lit luminance. No additive source means caves remain dark and
     // arbitrary resource-pack tint remains visible through the face.
