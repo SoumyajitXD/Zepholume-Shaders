@@ -1,8 +1,20 @@
 # Continuous integration and release qualification
 
-## V1.0.8 qualification snapshot (2026-11-26)
+## V1.0.9 qualification snapshot (2026-11-30)
 
-Source finalized for local export on November 25. See the [V1.0.8 release record](../Zepholume-Shaders/docs/V1.0.8_RELEASE.md) for the archive digest, build instructions and four standalone Iris/Oculus patcher lanes. The final ZIP is not yet in the repository's archive directory. No exact-ZIP gameplay, visual or performance qualification is recorded.
+[Archived V1.0.9 ZIP](../Releases/Zepholume-Shaders-1.0.9.zip): 76,113 bytes; SHA-256 `581835eff195703e61293047ae05a0035a601cf356360365b89cadef7d272613` (verified against the repository file). The selected Dev 2 payload was promoted unchanged.
+
+[Hosted CI run 46394474495](https://github.com/SoumyajitXD/Zepholume-Shaders/actions/runs/46394474495) completed successfully on commit `5f789e8d8da38ec492c413f2a3b82fa18490b26d`. All nine jobs passed, including the required aggregate, full regression tests, GLSL validation, portability, Windows smoke and package parity.
+
+The source synchronization report records 134 shader files matching the selected archive, 402 unique standalone stages, 420 links, 5,040 mappings, 630 mocked portability cases, and deterministic packaging. Rebuilding from published source may change the archive digest because the README and changelog were updated; the shader payload remains unchanged according to that report.
+
+Offline validation has a known limitation: `v107-cloud-material-tests.py` and `v108-cloud-haze.py` failed against V1.0.9 because they describe earlier cloud implementations. Their historical scope is documented in the [testing guide](../Zepholume-Shaders/docs/TESTING.md). This is not a claim that every historical script passed.
+
+No final-archive Minecraft gameplay, driver/loader matrix, visual or controlled performance qualification is recorded. CI evidence applies to the named commit, not all future commits.
+
+## Historical V1.0.8 qualification snapshot (2026-11-26)
+
+Source finalized for local export on November 25. See the [V1.0.8 release record](../Zepholume-Shaders/docs/V1.0.8_RELEASE.md) for the archive digest, build instructions and four standalone Iris/Oculus patcher lanes. The ZIP was not in the archive directory at that audit; it is now [archived](../Releases/Zepholume-Shaders-1.0.8.zip). No exact-ZIP gameplay, visual or performance qualification is recorded.
 
 [Hosted CI run 45802341436](https://github.com/SoumyajitXD/Zepholume-Shaders/actions/runs/45802341436) completed successfully on source commit `bfaf6df88cbc94356f695b1cf447cafcaa2ffeda`. This is dated evidence for that commit, not a guarantee for subsequent commits. Check [Actions](https://github.com/SoumyajitXD/Zepholume-Shaders/actions) for newer results.
 

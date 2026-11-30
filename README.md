@@ -4,25 +4,25 @@ Zepholume is a lightweight shader pack for **Minecraft Java Edition** that focus
 
 ![Archived vanilla vs Zepholume comparison](Screenshots/01-vanilla-vs-zepholume.png)
 
-> Archived comparison illustrating the visual style; not a V1.0.8 test.
+> Archived comparison illustrating the visual style; not a V1.0.9 test.
 
-## V1.0.8
+## V1.0.9
 
-V1.0.8 was finalized for local export on November 25, 2026. The source is here, but the latest ZIP in `Releases/` is V1.0.7. Check CurseForge for playable downloads.
+Released November 30, 2026. The selected Dev 2 shader payload is preserved unchanged, and the archived ZIP is now available here.
 
-- [CurseForge files](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files) · [GitHub ZIP archives](Releases/)
-- [V1.0.8 release and build instructions](Zepholume-Shaders/docs/V1.0.8_RELEASE.md) · [Changelog](Zepholume-Shaders/CHANGELOG.md)
-- Recorded SHA-256 of the locally exported `Zepholume-Shaders-1.0.8.zip`: `A4C733D2ACB89A7BCBD158A40BF19B114D02B8A357AA9EFA7E97AC1262E0D804`
+**[Download V1.0.9](Releases/Zepholume-Shaders-1.0.9.zip)** · [CurseForge files](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files) · [Older archives](Releases/) · [Changelog](Zepholume-Shaders/CHANGELOG.md)
+
+Release ZIP SHA-256: `581835eff195703e61293047ae05a0035a601cf356360365b89cadef7d272613`.
 
 ### What's new
 
-- Shared Overworld horizon colours across sky, terrain fog and clouds; upper profiles add moon-directed cloud lighting and distance-faded cloud detail.
-- Calmer nighttime water, directional twilight reflections, lightmapped transmission under cover and no analytical sky reflections in the Nether.
-- Restored hurt/flash tints, refined enclosed block-light warmth and neutral distant terrain shading.
-- More stable foliage and water animation across camera-coordinate resets.
-- Cheaper Potato/Low paths, with less work before fog starts and after distant ripples fade.
+- Reworked directional sun, ambient fill and higher-tier moon lighting; direct light attenuates sooner beneath cover.
+- Refined sky gradients, twilight, terrain haze and cloud coverage/relief.
+- Added distance-faded water ripples, revised glints and sky reflections, and a quieter exposed-water night palette on Balanced and above.
+- Added Outdoor night terrain, Cloud coverage and optional Cave darkness controls. Cave darkness defaults to Vanilla lightmap in all five profiles.
+- Retained the single-colour-target renderer, five profiles and local skylight reflection guards.
 
-V1.0.8 passed offline GLSL and packaging checks and was exercised in four standalone Iris/Oculus patcher lanes. The final ZIP still needs in-game visual and performance testing; synthetic GPU timings are not gameplay FPS. See [compatibility](docs/COMPATIBILITY.md) and [CI status](docs/CI_AND_RELEASE_QUALIFICATION.md).
+The source publication passed standalone GLSL compilation (402 stages, 420 links) and [all nine hosted CI jobs](https://github.com/SoumyajitXD/Zepholume-Shaders/actions/runs/46394474495). The two historical cloud scripts assert earlier implementations and are not current release checks. No exact-V1.0.9 gameplay qualification or controlled FPS comparison is recorded. See [compatibility](docs/COMPATIBILITY.md) and [CI qualification](docs/CI_AND_RELEASE_QUALIFICATION.md).
 
 ## Features
 
@@ -44,17 +44,17 @@ The renderer intentionally avoids shadow maps, SSR, SSAO, bloom pipelines, tempo
 | **High** | More GPU headroom | Refined water, ambient and cloud response |
 | **Ultra** | Maximum analytical quality | Highest detail within the same direct-path renderer |
 
-`Ultra Lite` remains a deprecated alias for Low, not a sixth selectable profile. The five profiles are defined in source; local Iris profile switching evidence belongs to V1.0.7, not the V1.0.8 ZIP. See [Profiles](docs/PROFILES.md).
+`Ultra Lite` remains a deprecated alias for Low, not a sixth selectable profile. The five profiles are defined in source; local Iris profile switching evidence belongs to V1.0.7, not the V1.0.9 ZIP. See [Profiles](docs/PROFILES.md).
 
 ## Installation
 
 1. Prepare a Minecraft Java instance with a compatible **Iris** loader, or **Oculus** where available.
-2. Choose an available ZIP from [CurseForge Files](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files) or [GitHub archives](Releases/). To build V1.0.8, follow the [release instructions](Zepholume-Shaders/docs/V1.0.8_RELEASE.md).
+2. Choose an available ZIP from [CurseForge Files](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files) or [GitHub archives](Releases/). To build V1.0.9, follow the [source build instructions](Zepholume-Shaders/README.md#build-and-validate).
 3. Copy the intact ZIP to **that instance's** `shaderpacks` directory. Do **not** extract it.
 4. Select Zepholume in the shader menu and start with **Balanced**.
 5. On errors or visual corruption, keep the full `latest.log` and retest in an isolated instance.
 
-The development target is Minecraft Java 1.20–26.3 with Iris and an Oculus compatibility path. This is not a tested-version list. V1.0.7 has historical Iris/Intel runtime evidence; V1.0.8 has no exact-ZIP gameplay test. OptiFine is unsupported.
+The development target is Minecraft Java 1.20–26.3 with Iris and an Oculus compatibility path. This is not a tested-version list. V1.0.7 has historical Iris/Intel runtime evidence; V1.0.9 has no recorded exact-ZIP gameplay qualification. OptiFine is unsupported.
 
 See [Installation](docs/INSTALLATION.md), [Compatibility](docs/COMPATIBILITY.md) and [Troubleshooting](docs/TROUBLESHOOTING.md).
 
@@ -68,7 +68,8 @@ See [Installation](docs/INSTALLATION.md), [Compatibility](docs/COMPATIBILITY.md)
 - [Known issues and test gaps](Zepholume-Shaders/docs/KNOWN_ISSUES.md)
 - [Development](docs/DEVELOPMENT.md)
 - [CI and release qualification](docs/CI_AND_RELEASE_QUALIFICATION.md)
-- [V1.0.8 release and validation](Zepholume-Shaders/docs/V1.0.8_RELEASE.md)
+- [V1.0.9 build instructions](Zepholume-Shaders/README.md#build-and-validate)
+- [Historical V1.0.8 release record](Zepholume-Shaders/docs/V1.0.8_RELEASE.md)
 - [Historical V1.0.7 final release report](Zepholume-Shaders/docs/V1.0.7_FINAL_RELEASE.md)
 - [Source and developer tooling](Zepholume-Shaders/)
 

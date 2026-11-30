@@ -71,6 +71,8 @@ Before considering a shader change ready:
 7. test with a real Iris or Oculus runtime when the change can affect loader compilation or rendering
 8. inspect `latest.log` for new warnings/errors
 
+For V1.0.9, run the commands in the [source testing guide](../Zepholume-Shaders/docs/TESTING.md). The older V1.0.7 cloud-material and V1.0.8 cloud-haze scripts target historical snapshots; do not treat those contracts as current or weaken them to manufacture a pass. Keep the published ZIP immutable and distinguish shader payload equality from whole-archive equality when release documentation changes.
+
 Static GLSL validation is necessary but not sufficient. A standalone compiler cannot prove loader-patched source, GPU-driver behaviour, or visual correctness.
 
 ## Visual regression testing

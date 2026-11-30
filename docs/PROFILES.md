@@ -10,23 +10,22 @@ The selected profile caps which capability tiers are allowed to compile. Lower o
 
 | Profile | Intended use | Feature baseline |
 | --- | --- | --- |
-| **Potato** | Weak/integrated GPUs and compatibility triage | Direct scene grade and loader sky/fog only; analytical face/material/cloud/water/weather/underwater-colour work compiled out |
-| **Low** | Lower-end hardware | Directional face/cloud response, bounded analytical water/weather, and subtle underwater fog tint |
-| **Balanced** | General gameplay | Default; adds stronger material response, atmospheric depth, two-wave water movement, and skylight occlusion for downward-facing/overhung facets |
-| **High** | Systems with more headroom | Adds refined face/cloud/water/weather detail, dual-hemisphere ambient fill, fifth-power water response, and top-facet cloud solar rim |
-| **Ultra** | Maximum current Zepholume quality | Maximum bounded analytical detail within the same renderer; still no shadows, temporal effects, or framebuffer expansion |
+| **Potato** | Weak/integrated GPUs and compatibility triage | Direct grade, loader sky and basic fog; no analytical water or cloud lighting |
+| **Low** | Lower-end hardware | Basic face, cloud, water and weather response; stationary water vertices |
+| **Balanced** | General gameplay | Default; material response, underwater tint and animated water with distance-faded ripple detail |
+| **High** | Systems with more headroom | Higher face, cloud, water and weather tiers; more atmospheric detail |
+| **Ultra** | Maximum current Zepholume quality | Highest cloud, water and weather tiers within the same rendering layout |
 
-## V1.0.8 profile behaviour
+## V1.0.9 profile behaviour
 
-Five profiles remain selectable in source: Potato, Low, Balanced (default), High and Ultra. Profile switching was smoke-tested on V1.0.7; the exact V1.0.8 ZIP still needs in-game checks.
+Five profiles remain defined in source, with Balanced as default. Historical V1.0.7 profile switching does not qualify the V1.0.9 ZIP.
 
-- Potato retains the direct grade and loader sky/fog path.
-- Low simplifies foliage to a single spatial field and omits vertex water movement.
-- Balanced retains material response, atmospheric depth and two-wave water motion.
-- High and Ultra add moon-directed cloud lighting and fade fine cloud detail with distance.
-- Lower profiles avoid unnecessary work before fog begins or after distant ripples fade where applicable.
+- **Outdoor night terrain** adjusts the night grade.
+- **Cave darkness** controls attenuation on low-light Overworld terrain and hands. All five profiles default to **Vanilla lightmap**; Deep and Deeper fade as skylight, block light or Night Vision increases.
+- **Water movement** controls vertex displacement from Balanced upward.
+- **Vegetation wind** independently animates mapped Overworld vegetation from Low upward.
 
-`Ultra Lite` is an older alias for Low, not another quality tier. See the [source profile guide](../Zepholume-Shaders/docs/PROFILE_GUIDE.md) and [V1.0.8 release record](../Zepholume-Shaders/docs/V1.0.8_RELEASE.md).
+`Ultra Lite` is an older alias for Low, not another quality tier. See the [source profile guide](../Zepholume-Shaders/docs/PROFILE_GUIDE.md) and [changelog](../Zepholume-Shaders/CHANGELOG.md).
 
 ## What profiles do not do
 
@@ -80,4 +79,4 @@ If you are losing FPS or frame-time consistency:
 
 When comparing profiles, keep the world, position, camera direction, weather, time, render distance, resolution, and FPS/VSync settings fixed. Wait for shader compilation and chunk loading to settle before recording results. Repeat each run and note both average FPS and frame-time spikes. Reset custom shader overrides before comparing profile defaults. An FPS cap can hide a difference between profiles, so record the cap and whether either run reaches it.
 
-Zepholume does not publish profile-specific FPS percentages without controlled runtime measurements. V1.0.8 has not completed a controlled real-loader A/B benchmark pass, so static source metrics and maths tests cannot establish a gameplay performance gain.
+Zepholume does not publish profile-specific FPS percentages without controlled runtime measurements. V1.0.9 has not completed a controlled real-loader A/B benchmark pass, so static source metrics and maths tests cannot establish a gameplay performance gain.

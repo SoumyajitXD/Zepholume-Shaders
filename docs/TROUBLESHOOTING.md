@@ -1,6 +1,6 @@
 # Troubleshooting
 
-**Current source: V1.0.8.** Choose an available [CurseForge file](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files) or [GitHub ZIP archive](../Releases/), or build V1.0.8 using the [release instructions](../Zepholume-Shaders/docs/V1.0.8_RELEASE.md). The final V1.0.8 ZIP has no Minecraft gameplay or visual qualification. See [Compatibility](COMPATIBILITY.md).
+**Current source: V1.0.9.** Choose an available [CurseForge file](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files) or the [official archived ZIP](../Releases/Zepholume-Shaders-1.0.9.zip). See [build instructions](../Zepholume-Shaders/README.md#build-and-validate) for source builds. Exact-release Minecraft gameplay and visual qualification remain unrecorded. See [Compatibility](COMPATIBILITY.md).
 
 ## Shader pack does not appear
 
@@ -63,7 +63,7 @@ If a cave or enclosed room still looks strongly sunlit, moonlit, uniformly orang
 4. compare Balanced against Potato; if relevant, also compare High/Ultra to isolate the extra ambient treatment
 5. attach `latest.log` and a screenshot when reporting it
 
-High and Ultra also add bounded dual-hemisphere ambient irradiance. If the issue appears only on those tiers, mention that explicitly.
+V1.0.9 revises directional sun and ambient response under cover. Check Lighting > Cave darkness (Vanilla lightmap is the default) and Outdoor night terrain before attributing a dark scene to a bug. Compare the same scene using defaults and report any profile-specific differences.
 
 ## Water or underwater rendering looks wrong
 
@@ -71,10 +71,10 @@ V1.0.7 retains water-only effects and prior interpolation fixes, adds flat water
 
 Water behaviour is profile-dependent:
 
-- lower water tiers retain the V1.0.2 tuned fourth-power artistic grazing response
-- High and Ultra use a refined fifth-power Fresnel-Schlick-shaped curve
-- Low through Ultra can use restrained underwater fog tint
-- Potato preserves loader fog colour and compiles out analytical water work
+- V1.0.9 adds distance-faded ripple layers and revised analytical glints and reflections.
+- Balanced and above use a quieter night palette for exposed water and offer vertex movement.
+- Overworld and End analytical sky reflections are gated by local skylight; Nether water retains transmission without sky reflections.
+- Potato leaves analytical water work disabled.
 
 Check whether the issue:
 
@@ -107,7 +107,7 @@ For transparency errors, compare still and flowing water, camera angles and adja
 
 ## Clouds look wrong
 
-High and Ultra retain directional cloud facet lighting in V1.0.7. If a cloud artefact appears only on those profiles, capture the time of day, weather, camera direction, and whether the issue disappears on Balanced.
+V1.0.9 changes procedural cloud coverage and relief. Record the Cloud coverage option, time of day, weather, camera direction and whether the issue disappears on Balanced or Potato.
 
 ## Low FPS
 
@@ -127,7 +127,7 @@ Also inspect:
 
 A profile comparison is only meaningful when the scene and settings stay fixed.
 
-V1.0.8 has no completed controlled Minecraft A/B benchmark. Synthetic GPU timings are not a gameplay FPS target.
+V1.0.9 has no completed controlled Minecraft A/B benchmark. Synthetic GPU timings are not a gameplay FPS target.
 
 ## Stutter or bad frame pacing
 
@@ -186,6 +186,6 @@ Screenshot/video attached: yes/no
 
 ## Support boundary
 
-For V1.0.8, standalone shader and loader-patcher checks do not establish in-game compatibility or FPS. V1.0.7's historical Minecraft 26.1.2 Fabric/Iris/Intel candidate evidence does not qualify the new release. See the [V1.0.8 known issues](../Zepholume-Shaders/docs/KNOWN_ISSUES.md).
+For V1.0.9, standalone shader compilation and mock-loader checks do not establish in-game compatibility or FPS. Earlier Minecraft and loader-patcher evidence does not qualify the new release. See the [current known issues](../Zepholume-Shaders/docs/KNOWN_ISSUES.md).
 
 OptiFine is not a supported Zepholume target. Broad GPU, driver, loader, or performance claims require completed real runtime evidence rather than static validation alone.

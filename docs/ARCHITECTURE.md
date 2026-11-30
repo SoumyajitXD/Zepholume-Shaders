@@ -1,6 +1,8 @@
 # Architecture Overview
 
-**Current source: V1.0.8.** The GLSL 330 direct-path, single-colour-target renderer remains. V1.0.8 shares the Overworld horizon palette across sky, terrain fog and clouds; adds upper-tier moon-directed cloud lighting and distance-faded cloud detail; and refines directional twilight water reflection, enclosed block-light warmth and distant material neutrality. Nether water omits analytical sky reflection. Hurt/flash overlays and camera-rebase animation continuity were corrected in source, while cheaper profiles avoid selected redundant work. See the [release record](../Zepholume-Shaders/docs/V1.0.8_RELEASE.md) and [changelog](../Zepholume-Shaders/CHANGELOG.md). The detailed lighting and water sections below describe the V1.0.6 baseline; use the release record and current source for newer implementation details.
+**Current source: V1.0.9.** The GLSL 330 direct-path, single-colour-target renderer remains. V1.0.9 reworks directional Overworld terrain lighting, sheltered-area attenuation, sky gradients and cloud relief, and adds distance-faded water ripple layers. Water follows a dedicated lighting route with skylight-dependent analytical reflection guards and a quieter exposed-night palette on Balanced and above. New controls include Outdoor night terrain, Cloud coverage and optional Cave darkness. Cave darkness defaults to Vanilla lightmap.
+
+See the [current source architecture](../Zepholume-Shaders/docs/ARCHITECTURE.md) and [changelog](../Zepholume-Shaders/CHANGELOG.md) for the implementation. The detailed lighting, water and optimization sections below document the historical V1.0.6 baseline rather than the exact V1.0.9 equations.
 
 ## Core rendering boundary
 
@@ -157,7 +159,7 @@ Those checks can catch source, preprocessing, and numerical regressions. They ca
 - gameplay performance
 - cross-vendor parity
 
-V1.0.7 has historical Iris/Intel release-candidate visual/runtime evidence. V1.0.8 has standalone patcher and shader-fixture evidence, not exact-ZIP Minecraft runtime, gameplay visual or performance qualification.
+V1.0.7 has historical Iris/Intel release-candidate visual/runtime evidence. V1.0.8 has historical standalone patcher and shader-fixture evidence. V1.0.9 passed 402 standalone stages and 420 links, and 630 mocked portability cases; no exact-release Minecraft runtime, visual or performance qualification is recorded. See [CI qualification](CI_AND_RELEASE_QUALIFICATION.md).
 
 ## Performance philosophy
 

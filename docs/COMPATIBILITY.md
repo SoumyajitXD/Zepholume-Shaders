@@ -1,4 +1,23 @@
-# Compatibility and evidence — V1.0.8
+# Compatibility and evidence — V1.0.9
+
+Minecraft Java 1.20–26.3, Iris on Fabric, Oculus on Forge where available, and Intel/AMD/NVIDIA graphics are development targets, not a runtime-qualified matrix. The renderer uses GLSL 330 compatibility; OptiFine is unsupported.
+
+| Evidence | V1.0.9 status |
+| --- | --- |
+| Official archived ZIP | [Available](../Releases/Zepholume-Shaders-1.0.9.zip); SHA-256 verified |
+| Standalone shader compilation | 402 unique stages, 420 links, 5,040 mappings (source synchronization report) |
+| Portability | 630 mocked cases; not 630 real devices |
+| Hosted CI | [Nine jobs passed](https://github.com/SoumyajitXD/Zepholume-Shaders/actions/runs/46394474495) on the source synchronization commit |
+| Exact-release Minecraft runtime and visual qualification | Not recorded |
+| Cross-vendor and real-loader qualification | Not established |
+| Gameplay FPS and frame times | No controlled comparison recorded |
+| OptiFine | Unsupported |
+
+Retest sheltered terrain, cave darkness, outdoor night grading, clouds, water and held items with the exact release and profile. Local skylight limits analytical reflection but does not model directional terrain occlusion. See [CI qualification](CI_AND_RELEASE_QUALIFICATION.md), [known issues](../Zepholume-Shaders/docs/KNOWN_ISSUES.md) and [installation](INSTALLATION.md).
+
+---
+
+## Historical V1.0.8 evidence
 
 The development target is Minecraft Java 1.20–26.3 with Iris as the primary loader and an Oculus compatibility path. The finalized source and [local export record](../Zepholume-Shaders/docs/V1.0.8_RELEASE.md) do not establish support for every version in that range.
 
