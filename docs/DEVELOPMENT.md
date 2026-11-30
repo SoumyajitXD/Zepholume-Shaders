@@ -94,6 +94,8 @@ For before/after comparisons, keep constant:
 
 Capture the same viewpoints. Changing the scene between captures makes it hard to tell whether the shader change helped.
 
+For public visual showcases, use the [screenshot gallery](SCREENSHOTS.md) and keep the original comparison files in `Screenshots/`. When replacing an image or changing its extension, update the README, gallery index and CurseForge HTML links together. Preserve source captures and record the build, profile and capture settings when known. A promotional comparison is not a substitute for the runtime evidence required by [release qualification](CI_AND_RELEASE_QUALIFICATION.md).
+
 ## Performance testing
 
 Measure more than average FPS when possible:
