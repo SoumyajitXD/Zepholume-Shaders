@@ -1,107 +1,199 @@
-# Zepholume Shaders
+<p align="center">
+  <a href="https://www.curseforge.com/minecraft/shaders/zepholume-shaders">
+    <img src="Branding/New/V1.1.0/01-Release-Branding/zepholume-v110-readme-hero.jpg" alt="Zepholume Shaders V1.1.0 — release artwork" width="100%">
+  </a>
+</p>
 
-Zepholume is a lightweight shader pack for **Minecraft Java Edition** that focuses on lighting, fog, clouds and water. It uses a direct rendering path without shadow maps or expensive post-processing pipelines.
+<h1 align="center">Zepholume Shaders</h1>
+<p align="center"><strong>Atmosphere without the excess.</strong></p>
+<p align="center">
+  Cinematic skies, expressive water and atmospheric lighting for Minecraft Java Edition.<br>
+  Built around a lightweight, direct rendering architecture.
+</p>
 
-[![Vanilla and Zepholume V1.0.9 gallery comparison 01](Screenshots/01-vanilla-vs-zepholume.jpg)](Screenshots/01-vanilla-vs-zepholume.jpg)
+<p align="center">
+  <a href="https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files/all"><img src="https://img.shields.io/badge/CurseForge-Download-F16436?style=for-the-badge&logo=curseforge&logoColor=white" alt="Download on CurseForge"></a>
+  <a href="Releases/Zepholume-Shaders-1.1.0.zip"><img src="https://img.shields.io/badge/Release-V1.1.0-536CC8?style=for-the-badge" alt="V1.1.0 release ZIP"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-64748B?style=for-the-badge" alt="Apache 2.0 license"></a>
+</p>
 
-[Explore all 16 vanilla vs. Zepholume comparisons](docs/SCREENSHOTS.md) · [CurseForge gallery](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/gallery)
+<p align="center">
+  <a href="#whats-new-in-v110">What's new</a> ·
+  <a href="#visual-showcase">Showcase</a> ·
+  <a href="#quality-profiles">Profiles</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
 
-## V1.0.9
+---
 
-Released November 30, 2026. The selected Dev 2 shader payload is preserved unchanged, and the archived ZIP is now available here.
+## What's new in V1.1.0
 
-**[Download V1.0.9](Releases/Zepholume-Shaders-1.0.9.zip)** · [CurseForge files](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files) · [Older archives](Releases/) · [Changelog](Zepholume-Shaders/CHANGELOG.md)
+A more cohesive atmosphere across the Overworld, a distinct identity for every dimension, and specialized rendering paths that preserve Zepholume's performance-conscious philosophy.
 
-Release ZIP SHA-256: `581835eff195703e61293047ae05a0035a601cf356360365b89cadef7d272613`.
+**[Download on CurseForge](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files/all)** · **[GitHub ZIP](https://raw.githubusercontent.com/SoumyajitXD/Zepholume-Shaders/main/Releases/Zepholume-Shaders-1.1.0.zip)** · [Full changelog](Zepholume-Shaders/CHANGELOG.md) · [Previous versions](Releases/)
 
-### What's new
+| Feature | V1.1.0 highlights |
+| --- | --- |
+| **Sky & lighting** | Rayleigh-inspired sky colours, smoother golden-to-blue-hour transitions and a unified overcast horizon. |
+| **Clouds & weather** | Refined twilight cloud lighting, dedicated rain/snow rendering and specialized particle paths. |
+| **Water & underwater** | Analytical sky reflections on Balanced and above, distance- and grazing-faded ripples, and refined underwater fog. |
+| **Nether** | Biome-sensitive fog for all five vanilla Nether biomes and dedicated material treatment. |
+| **The End** | Indigo-violet horizons, a restrained void glow and cosmic nebula bands on High and Ultra. |
 
-- Reworked directional sun, ambient fill and higher-tier moon lighting; direct light attenuates sooner beneath cover.
-- Refined sky gradients, twilight, terrain haze and cloud coverage/relief.
-- Added distance-faded water ripples, revised glints and sky reflections, and a quieter exposed-water night palette on Balanced and above.
-- Added Outdoor night terrain, Cloud coverage and optional Cave darkness controls. Cave darkness defaults to Vanilla lightmap in all five profiles.
-- Retained the single-colour-target renderer, five profiles and local skylight reflection guards.
+V1.1.0 promotes the developer-approved dev.5 rendering payload with finalized release metadata. See the [release changelog](Zepholume-Shaders/CHANGELOG.md#110--released) for implementation details and evidence boundaries.
 
-The source publication passed standalone GLSL compilation (402 stages, 420 links) and [all nine hosted CI jobs](https://github.com/SoumyajitXD/Zepholume-Shaders/actions/runs/46394474495). The two historical cloud scripts assert earlier implementations and are not current release checks. No exact-V1.0.9 gameplay qualification or controlled FPS comparison is recorded. See [compatibility](docs/COMPATIBILITY.md) and [CI qualification](docs/CI_AND_RELEASE_QUALIFICATION.md).
+## Visual showcase
 
-## Screenshot gallery
+<p align="center">
+  <a href="Branding/New/V1.1.0/04-Visual-Features/zepholume-v110-overworld-atmosphere.jpg">
+    <img src="Branding/New/V1.1.0/04-Visual-Features/zepholume-v110-overworld-atmosphere.jpg" alt="Zepholume Overworld atmosphere" width="100%">
+  </a>
+  <br><em>Overworld — a familiar world in a different light.</em>
+</p>
 
-Two more comparisons from the V1.0.9 gallery. Open an image for the full-size JPG, or browse the [complete set of 16 comparisons](docs/SCREENSHOTS.md).
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="Branding/New/V1.1.0/04-Visual-Features/zepholume-v110-daylight-sky.jpg"><img src="Branding/New/V1.1.0/04-Visual-Features/zepholume-v110-daylight-sky.jpg" alt="Daylight sky and clouds" width="100%"></a><br>
+      <strong>Skies &amp; clouds</strong>
+    </td>
+    <td width="50%" align="center">
+      <a href="Branding/New/V1.1.0/04-Visual-Features/zepholume-v110-night-atmosphere.jpg"><img src="Branding/New/V1.1.0/04-Visual-Features/zepholume-v110-night-atmosphere.jpg" alt="Night atmosphere" width="100%"></a><br>
+      <strong>Night atmosphere</strong>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="Branding/New/V1.1.0/04-Visual-Features/zepholume-v110-water-showcase.jpg"><img src="Branding/New/V1.1.0/04-Visual-Features/zepholume-v110-water-showcase.jpg" alt="Water showcase" width="100%"></a><br>
+      <strong>Water &amp; underwater</strong>
+    </td>
+    <td width="50%" align="center">
+      <a href="Branding/New/V1.1.0/04-Visual-Features/zepholume-v110-rain-showcase.jpg"><img src="Branding/New/V1.1.0/04-Visual-Features/zepholume-v110-rain-showcase.jpg" alt="Rain showcase" width="100%"></a><br>
+      <strong>Rain &amp; weather</strong>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="Branding/New/V1.1.0/04-Visual-Features/zepholume-v110-nether-showcase.jpg"><img src="Branding/New/V1.1.0/04-Visual-Features/zepholume-v110-nether-showcase.jpg" alt="Nether showcase" width="100%"></a><br>
+      <strong>The Nether</strong>
+    </td>
+    <td width="50%" align="center">
+      <a href="Branding/New/V1.1.0/04-Visual-Features/zepholume-v110-end-showcase.jpg"><img src="Branding/New/V1.1.0/04-Visual-Features/zepholume-v110-end-showcase.jpg" alt="End showcase" width="100%"></a><br>
+      <strong>The End</strong>
+    </td>
+  </tr>
+</table>
 
-[![Vanilla and Zepholume comparison 08](Screenshots/08-vanilla-vs-zepholume.jpg)](Screenshots/08-vanilla-vs-zepholume.jpg)
+*Release-era promotional compositions based on V1.1.0 development captures; not controlled benchmarks or exact-release screenshot qualification.*
 
-[![Vanilla and Zepholume comparison 16](Screenshots/16-vanilla-vs-zepholume.jpg)](Screenshots/16-vanilla-vs-zepholume.jpg)
+[CurseForge gallery](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/gallery) · [V1.1.0 visual assets](Branding/New/V1.1.0/04-Visual-Features/) · [16 historical V1.0.9 vanilla comparisons](docs/SCREENSHOTS.md)
 
-These are visual showcases, not controlled performance benchmarks or qualification of the exact release ZIP across loaders and GPUs.
+## Designed to stay lean
 
-## Features
+Zepholume prioritizes atmosphere over heavyweight effects. The renderer uses GLSL 330-compatible shared source, a direct forward rendering path, one colour target, dimension-specific wrappers and compile-time quality limits.
 
-- Atmospheric sky, lighting, fog, clouds and weather
-- Controlled exposure, contrast, colour temperature and material response
-- Restrained water shading and optional low-amplitude waves
-- Five compile-time quality tiers
-- Maintainable shared GLSL 330-compatible source
+**No shadow maps, screen-space reflections, SSAO, bloom pipelines, temporal history, volumetric pipelines, ray tracing or compute passes.** Water reflections are analytical rather than screen-space or raytraced.
 
-The renderer intentionally avoids shadow maps, SSR, SSAO, bloom pipelines, temporal history/TAA, volumetric pipelines, ray tracing, compute shaders and additional full-resolution colour passes.
+V1.1.0 specializes weather and particle rendering and reduces selected shader-pass costs in standalone fixtures. That is not a guarantee of higher in-game FPS: performance depends on the GPU, loader, profile, resolution, render distance and scene.
+
+<details>
+<summary><strong>Validation &amp; performance evidence</strong></summary>
+
+- The release changelog reports offline GLSL, native Intel OpenGL and standalone Iris/Oculus transformation checks passing on the promoted dev.5 source.
+- Synthetic microbenchmarks showed reduced cost in selected Water-Ultra, Clouds-Ultra and Weather passes. They do not establish overall gameplay FPS gains over V1.0.9.
+- Full exact-release runtime coverage across loaders, game versions and physical AMD/NVIDIA hardware, and controlled gameplay frame-time comparisons, are not established.
+
+See the [changelog](Zepholume-Shaders/CHANGELOG.md), [architecture](Zepholume-Shaders/docs/ARCHITECTURE.md) and [historical compatibility evidence](docs/COMPATIBILITY.md).
+
+</details>
 
 ## Quality profiles
 
-| Profile | Intended use | Highlights |
-| --- | --- | --- |
-| **Potato** | Minimal work / compatibility triage | Scene grade, loader sky and fog; optional analytical work disabled |
-| **Low** | Weaker hardware | Bounded face, cloud, weather and water treatment |
-| **Balanced** | **Default / recommended** | Material response, atmospheric depth and subtle water waves |
-| **High** | More GPU headroom | Refined water, ambient and cloud response |
-| **Ultra** | Maximum analytical quality | Highest detail within the same direct-path renderer |
+<p align="center">
+  <a href="Branding/New/V1.1.0/05-Shader-Profiles/zepholume-v110-profile-configuration-overview.jpg"><img src="Branding/New/V1.1.0/05-Shader-Profiles/zepholume-v110-profile-configuration-overview.jpg" alt="Zepholume five-profile configuration overview" width="100%"></a>
+</p>
 
-`Ultra Lite` remains a deprecated alias for Low, not a sixth selectable profile. The five profiles are defined in source; local Iris profile switching evidence belongs to V1.0.7, not the V1.0.9 ZIP. See [Profiles](docs/PROFILES.md).
+| Profile | Recommended use | Visual baseline |
+| --- | --- | --- |
+| **Potato** | Limited GPU headroom | Direct scene grading, loader sky and basic fog. |
+| **Low** | Lower-end systems | Lightweight lighting, clouds, water and weather. |
+| **Balanced** | **Default / recommended** | Material response, atmospheric depth, underwater tint and animated water. |
+| **High** | More GPU headroom | Enhanced atmosphere, clouds and water. |
+| **Ultra** | Maximum available detail | Highest analytical quality within the same rendering architecture. |
+
+Start with Balanced, move down if frame times suffer, and move up when you have spare GPU headroom. Cave darkness defaults to Vanilla lightmap in all five profiles; optional darker settings are available. Ultra Lite is a legacy alias for Low, not a sixth profile.
+
+[Profile guide](Zepholume-Shaders/docs/PROFILE_GUIDE.md)
+
+## Compatibility
+
+| Platform | Target |
+| --- | --- |
+| Minecraft | Java Edition 1.20–26.3 |
+| Iris | Fabric or NeoForge where compatible loader builds exist |
+| Oculus | Compatible Forge setups |
+| Graphics | Desktop OpenGL / GLSL 330 compatibility; Intel, AMD and NVIDIA targets |
+| OptiFine | Not supported |
+
+These are development targets, not a fully runtime-qualified support matrix. Vulkan is unverified. Use a loader version matching your Minecraft installation and consult the [historical compatibility matrix](Zepholume-Shaders/docs/COMPATIBILITY_MATRIX.md) for the scope of earlier checks.
 
 ## Installation
 
-1. Prepare a Minecraft Java instance with a compatible **Iris** loader, or **Oculus** where available.
-2. Choose an available ZIP from [CurseForge Files](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files) or [GitHub archives](Releases/). To build V1.0.9, follow the [source build instructions](Zepholume-Shaders/README.md#build-and-validate).
-3. Copy the intact ZIP to **that instance's** `shaderpacks` directory. Do **not** extract it.
-4. Select Zepholume in the shader menu and start with **Balanced**.
-5. On errors or visual corruption, keep the full `latest.log` and retest in an isolated instance.
+1. Install a compatible shader loader such as Iris or Oculus.
+2. Download **Zepholume Shaders V1.1.0** from [CurseForge](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files/all) or the [GitHub archive](Releases/Zepholume-Shaders-1.1.0.zip).
+3. Place the intact ZIP in your Minecraft instance's `shaderpacks` folder. **Do not extract it.**
+4. Open the shader menu in Minecraft and select Zepholume.
+5. Start with Balanced and tune the profile to your hardware.
 
-The development target is Minecraft Java 1.20–26.3 with Iris and an Oculus compatibility path. This is not a tested-version list. V1.0.7 has historical Iris/Intel runtime evidence; V1.0.9 has no recorded exact-ZIP gameplay qualification. OptiFine is unsupported.
-
-See [Installation](docs/INSTALLATION.md), [Compatibility](docs/COMPATIBILITY.md) and [Troubleshooting](docs/TROUBLESHOOTING.md).
+For further help, see [Installation](docs/INSTALLATION.md) and [Troubleshooting](docs/TROUBLESHOOTING.md).
 
 ## Documentation
 
-- [Screenshot gallery](docs/SCREENSHOTS.md)
-- [Installation](docs/INSTALLATION.md)
-- [Compatibility & evidence](docs/COMPATIBILITY.md)
-- [Quality Profiles](docs/PROFILES.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Troubleshooting](docs/TROUBLESHOOTING.md)
-- [Known issues and test gaps](Zepholume-Shaders/docs/KNOWN_ISSUES.md)
-- [Development](docs/DEVELOPMENT.md)
-- [CI and release qualification](docs/CI_AND_RELEASE_QUALIFICATION.md)
-- [V1.0.9 build instructions](Zepholume-Shaders/README.md#build-and-validate)
-- [Historical V1.0.8 release record](Zepholume-Shaders/docs/V1.0.8_RELEASE.md)
-- [Historical V1.0.7 final release report](Zepholume-Shaders/docs/V1.0.7_FINAL_RELEASE.md)
-- [Source and developer tooling](Zepholume-Shaders/)
+| For players | For developers |
+| --- | --- |
+| [Installation](docs/INSTALLATION.md) | [Shader source & build instructions](Zepholume-Shaders/README.md#build-and-validate) |
+| [Quality profiles](Zepholume-Shaders/docs/PROFILE_GUIDE.md) | [Rendering architecture](Zepholume-Shaders/docs/ARCHITECTURE.md) |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | [Development guide](docs/DEVELOPMENT.md) |
+| [Changelog](Zepholume-Shaders/CHANGELOG.md) | [Testing guide](Zepholume-Shaders/docs/TESTING.md) |
+| [Historical screenshot gallery](docs/SCREENSHOTS.md) | [Historical CI & release qualification](docs/CI_AND_RELEASE_QUALIFICATION.md) |
+| [Historical compatibility evidence](docs/COMPATIBILITY.md) | [Historical known issues](Zepholume-Shaders/docs/KNOWN_ISSUES.md) |
 
-## Repository layout
+Some technical guides retain older release-specific evidence and commands; use the V1.1.0 changelog and source README for current release identity and packaging.
+
+<details>
+<summary><strong>Repository structure</strong></summary>
 
 ```text
 Zepholume-Shaders/
-├─ README.md                 Public overview
-├─ docs/                     Guides and qualification status
-├─ Screenshots/              V1.0.9 comparison images
-├─ Releases/                 Versioned ZIP archives
-├─ Zepholume-Shaders/        Shader source and developer tooling
-├─ curseforge-description.html
-├─ LICENSE
-└─ NOTICE
+├── Branding/                  Release artwork and visual showcases
+├── Releases/                  Versioned shaderpack ZIP archives
+├── Screenshots/               Historical vanilla comparison gallery
+├── Zepholume-Shaders/         Shader source, scripts and tests
+├── docs/                      Public guides and qualification records
+├── curseforge-description.html
+├── LICENSE
+└── NOTICE
 ```
 
-## Reporting a bug
+</details>
 
-Include the shader version, Minecraft and loader versions, profile, GPU/driver, Java, rendering mods, reproduction steps and a sanitized `logs/latest.log`. For visual bugs, add a screenshot and describe what looks wrong. Include the ZIP SHA-256 if available; save the log before restarting Minecraft. Use [GitHub Issues](https://github.com/SoumyajitXD/Zepholume-Shaders/issues).
+## Feedback & contributions
+
+Found a visual issue, shader compilation error or compatibility problem? Open a [GitHub issue](https://github.com/SoumyajitXD/Zepholume-Shaders/issues) with your shader version, Minecraft and loader versions, quality profile, GPU/driver, Java version, rendering mods, reproduction steps and sanitized `latest.log`. Include a screenshot for visual issues and the ZIP SHA-256 if available.
+
+Contributions and reproducible reports are welcome. See the [development guide](docs/DEVELOPMENT.md) before changing shader source.
 
 ## License
 
-Copyright © 2026 Soumyajit Biswas. Licensed under [Apache License 2.0](LICENSE).
+Copyright © 2026 Soumyajit Biswas. Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and [third-party notices](Zepholume-Shaders/THIRD_PARTY_NOTICES.md).
+
+---
+
+<p align="center">
+  <strong>Give your world a different light.</strong><br>
+  Created by <a href="https://github.com/SoumyajitXD">SoumyajitXD</a><br>
+  <a href="https://www.curseforge.com/minecraft/shaders/zepholume-shaders">CurseForge</a> ·
+  <a href="https://github.com/SoumyajitXD/Zepholume-Shaders/issues">Report an issue</a> ·
+  <a href="https://github.com/SoumyajitXD/Zepholume-Shaders">Star on GitHub</a>
+</p>
