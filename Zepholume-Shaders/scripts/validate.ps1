@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$Root = (Split-Path -Parent $PSScriptRoot),
     [string]$Package
@@ -27,7 +27,7 @@ if ($Package) {
 $required = @(
     'README.md','CHANGELOG.md','THIRD_PARTY_NOTICES.md',
     'docs/ARCHITECTURE.md','docs/BASELINE_PERFORMANCE.md','docs/COMPATIBILITY_MATRIX.md','docs/GPU_COMPATIBILITY_POLICY.md','docs/KNOWN_ISSUES.md','docs/PERFORMANCE_BUDGET.md','docs/PORTABILITY_AUDIT.md','docs/RESEARCH.md','docs/RUNTIME_RESULTS.md','docs/RUNTIME_TEST_CHANGES.md','docs/SHADER_COST_REPORT.md','docs/SHADER_VARIANT_MATRIX.md','docs/SOURCE_PROVENANCE.md','docs/TESTING.md','docs/UNRESOLVED_LOADER_ISSUES.md',
-    'shaders/shaders.properties','shaders/block.properties','shaders/lang/en_US.lang','shaders/lib/settings.glsl','shaders/lib/profile.glsl','shaders/lib/common.glsl','shaders/lib/color.glsl','shaders/lib/fog.glsl','shaders/lib/water.glsl','shaders/lib/vertex.glsl','shaders/lib/fragment.glsl',
+    'shaders/shaders.properties','shaders/block.properties','shaders/lang/en_US.lang','shaders/lib/settings.glsl','shaders/lib/profile.glsl','shaders/lib/common.glsl','shaders/lib/color.glsl','shaders/lib/fog.glsl','shaders/lib/water.glsl','shaders/lib/vertex.glsl','shaders/lib/fragment.glsl','shaders/lib/weather_vertex.glsl','shaders/lib/weather.glsl',
     'scripts/sync-dimension-wrappers.ps1'
 )
 foreach ($relative in $required) { if (-not (Test-Path -LiteralPath (Join-Path $Root $relative))) { $errors.Add("Missing required file: $relative") } }
@@ -145,15 +145,33 @@ if (Test-Path -LiteralPath $fragmentLibrary) {
     }
 }
 
+# Falling precipitation owns a small lit route and must preserve vanilla alpha.
+$weatherLibrary = Join-Path $shaderRoot 'lib/weather.glsl'
+if (Test-Path -LiteralPath $weatherLibrary) {
+    $weatherSource = Get-Content -LiteralPath $weatherLibrary -Raw
+    $appliesLightmap = ($weatherSource -match 'source\.rgb\s*\*=\s*texture2D\s*\(\s*lightmap\s*,\s*zephLightCoord\s*\)\.rgb\s*;') -or
+        (($weatherSource -match 'vec3\s+lm\s*=\s*texture2D\s*\(\s*lightmap\s*,\s*zephLightCoord\s*\)\.rgb\s*;') -and
+         ($weatherSource -match 'source\.rgb\s*\*=\s*lm\s*;'))
+    if ($weatherSource -notmatch '(?m)^\s*uniform\s+sampler2D\s+lightmap\s*;' -or -not $appliesLightmap) {
+        $errors.Add('Precipitation must apply the loader lightmap to RGB.')
+    }
+    if ($weatherSource -notmatch 'gl_FragData\s*\[\s*0\s*\]\s*=\s*vec4\([^;]*clamp\(source\.a,\s*0\.0,\s*1\.0\)\s*\)\s*;') {
+        $errors.Add('Precipitation must preserve texture times vertex alpha.')
+    }
+}
+
 # Minecraft's unlit gbuffers paths (world border, unlit particles, glint,
 # and debug/leash) must not inherit the terrain lightmap multiplication.
 # Hands, including the hand_water fallback, do receive per-surface lightmap.
 # Keep this source-derived routing table explicit so a new shared-program use
 # cannot silently change which geometry receives per-surface irradiance.
-$expectedLightmapBasenames = @('gbuffers_block.fsh','gbuffers_damagedblock.fsh','gbuffers_entities.fsh','gbuffers_hand.fsh','gbuffers_terrain.fsh','gbuffers_textured_lit.fsh','gbuffers_water.fsh','gbuffers_weather.fsh')
+$expectedLightmapBasenames = @('gbuffers_block.fsh','gbuffers_damagedblock.fsh','gbuffers_entities.fsh','gbuffers_hand.fsh','gbuffers_terrain.fsh','gbuffers_textured_lit.fsh','gbuffers_water.fsh')
 foreach ($fragmentProgram in (Get-ChildItem -LiteralPath $shaderRoot -Recurse -File -Filter '*.fsh')) {
     $relative = $fragmentProgram.FullName.Substring($shaderRoot.Length + 1).Replace('\','/')
     $wrapperSource = Get-Content -LiteralPath $fragmentProgram.FullName -Raw
+    if ($fragmentProgram.Name -eq 'gbuffers_weather.fsh' -and $wrapperSource -notmatch '(?m)^\s*#include\s+"/lib/weather\.glsl"\s*$') {
+        $errors.Add("Precipitation must use the dedicated weather fragment route: $relative")
+    }
     $declaresLightmap = $wrapperSource -match '(?m)^\s*#define\s+ZEPH_LIGHTMAP_LIT_PROGRAM\s*$'
     $shouldDeclareLightmap = $expectedLightmapBasenames -contains $fragmentProgram.Name
     if ($declaresLightmap -ne $shouldDeclareLightmap) {
@@ -234,15 +252,18 @@ foreach ($staleVersion in @('0.1.0-dev','0.2.0-dev')) {
         $errors.Add("Stale development version remains in release-facing metadata: $staleVersion")
     }
 }
-# V1.0.9 publishes the Dev 2 shader bytes unchanged, including this provenance comment.
-if ($properties -cnotmatch '\A# Zepholume Shaders V1\.0\.9-dev\.2\. ') { $errors.Add('Shader properties must retain the V1.0.9 Dev 2 payload identifier.') }
-if ($changelog -cnotmatch '(?m)\A# Changelog\s+## 1\.0\.9 — released(?: \d{4}-\d{2}-\d{2})?\r?$') { $errors.Add('Changelog must lead with the released V1.0.9 heading.') }
+if ($properties -cnotmatch '\A# Zepholume Shaders V1\.1\.0\. ') { $errors.Add('Shader properties must identify the V1.1.0 payload.') }
+if ($changelog -cnotmatch '(?m)\A# Changelog\s+## 1\.1\.0 — released(?: \d{4}-\d{2}-\d{2})?\r?$') { $errors.Add('Changelog must lead with the released V1.1.0 heading.') }
+if ($changelog -notmatch '(?m)^## 1\.1\.0-dev\.5 — unreleased(?: \d{4}-\d{2}-\d{2})?\r?$') { $errors.Add('Changelog must retain the V1.1.0-dev.5 heading.') }
+if ($changelog -notmatch '(?m)^## 1\.1\.0-dev\.2 — unreleased(?: \d{4}-\d{2}-\d{2})?\r?$') { $errors.Add('Changelog must retain the V1.1.0-dev.2 heading.') }
+if ($changelog -notmatch '(?m)^## 1\.1\.0-dev\.1 — unreleased(?: \d{4}-\d{2}-\d{2})?\r?$') { $errors.Add('Changelog must retain the V1.1.0-dev.1 heading.') }
+if ($changelog -notmatch '(?m)^## 1\.0\.9 — released(?: \d{4}-\d{2}-\d{2})?\r?$') { $errors.Add('Changelog must contain the V1.0.9 released heading.') }
 if ($changelog -notmatch '(?m)^## 1\.0\.7 .+released') { $errors.Add('Changelog must contain the V1.0.7 released heading.') }
 if ($changelog -notmatch '(?m)^## 1\.0\.6 .+released') { $errors.Add('Changelog must contain the V1.0.6 released heading.') }
 if ($changelog -notmatch '(?m)^## 1\.0\.4 .+released') { $errors.Add('Changelog must contain the V1.0.4 released heading.') }
 if ($changelog -notmatch '(?m)^## 1\.0\.5-dev .+unreleased') { $errors.Add('Changelog must contain the V1.0.5 development heading.') }
 if ($changelog -notmatch '(?m)^## 1\.0\.6-dev-phase3 .+unreleased') { $errors.Add('Changelog must contain the V1.0.6 Phase 3 development heading.') }
-if ($readme -cnotmatch '\*\*Zepholume Shaders V1\.0\.9\.?\*\*' -or $readme -cnotmatch '`Zepholume-Shaders-1\.0\.9\.zip`') { $errors.Add('README must identify Zepholume Shaders V1.0.9 and its final ZIP.') }
+if ($readme -cnotmatch '\*\*Zepholume Shaders V1\.1\.0\.?\*\*' -or $readme -cnotmatch '`Zepholume-Shaders-1\.1\.0\.zip`') { $errors.Add('README must identify Zepholume Shaders V1.1.0 and its final ZIP.') }
 $definitions = @{}
 foreach ($m in [regex]::Matches($settings, '(?m)^#define\s+(ZEPH_[A-Z_]+)\s+(\d+)\s*//\s*\[([^\]]+)\]')) { $definitions[$m.Groups[1].Value] = @($m.Groups[3].Value -split '\s+' | ForEach-Object {[int]$_}) }
 $options = @([regex]::Matches($properties, 'ZEPH_[A-Z_]+') | ForEach-Object Value | Sort-Object -Unique)

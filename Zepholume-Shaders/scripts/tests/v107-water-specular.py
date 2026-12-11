@@ -29,13 +29,13 @@ def sat(x):
     return min(max(x, 0.0), 1.0)
 
 
-def reference(n, v, sun, moon, tier, dimension, rain, corrected=True, current_low=True):
+def reference(n, v, sun, moon, tier, dimension, rain, corrected=True, current_response=True):
     if tier == 0 or dimension != "Overworld":
         return (0.0, 0.0, 0.0)
     v, sun, moon = map(norm, (v, sun, moon))
     t = sat((sun[1] + 0.16) / 0.34)
     day = t * t * (3 - 2 * t)
-    if tier == 1 and current_low:
+    if tier == 1 and current_response:
         facing = max(dot(n, sun), 0.0) * sat(dot(n, v))
         sheen = facing * facing * day * sat(sun[1] * 6 + 0.1) * (1 - sat(rain) * 0.85)
         return tuple(c * sheen for c in (0.10, 0.094, 0.080))
@@ -50,9 +50,18 @@ def reference(n, v, sun, moon, tier, dimension, rain, corrected=True, current_lo
             incidence = 0.0
         h = norm(tuple(a + b for a, b in zip(v, light)))
         ndh = max(dot(n, h), 0.0)
-        lobe = ndh ** 64 if tier == 1 else 0.88 * ndh ** 64 + 0.12 * ndh ** 16
+        shoulder = (0.07 + 0.29 * sat(rain)) if current_response and light == sun else 0.12
+        lobe = ndh ** 64 if tier == 1 else (1 - shoulder) * ndh ** 64 + shoulder * ndh ** 16
         scale = lobe * weight * incidence * strength * (1 - sat(rain) * 0.85)
-        scale *= 0.35 if tier == 1 else 1.20 if tier == 4 and not current_low else 1.0
+        if current_response:
+            scale *= sat(dot(n, v) * 12.5)
+            if light == sun:
+                twilight = sat((abs(sun[1]) - 0.06) / (0.34 - 0.06))
+                tint_weight = (1.0 - twilight**2 * (3.0 - 2.0 * twilight)) * (1.0 - sat(rain)) * 0.65
+                colour = tuple(c * (1.0 + (tint - 1.0) * tint_weight)
+                               for c, tint in zip(colour, (1.14, 0.98, 0.84)))
+        else:
+            scale *= 0.35 if tier == 1 else 1.20 if tier == 4 else 1.0
         result = [a + c * scale for a, c in zip(result, colour)]
     return tuple(result)
 
@@ -141,7 +150,7 @@ class NativeFixture:
             defines += f"#define ZEPH_DIM_{dimension.upper()}\n"
         fragment = ("#version 330 compatibility\n" + defines + self.common + self.water +
                     "\nuniform vec3 fixtureNormal; uniform vec3 fixtureView; uniform vec3 fixtureColour; uniform float fixtureExposure;\n"
-                    "void main(){gl_FragData[0]=vec4(zephWaterSurfaceLinear(fixtureColour, fixtureNormal, fixtureView, 0.0, fixtureExposure),0.75);}")
+                    "void main(){gl_FragData[0]=vec4(zephWaterSurfaceLinear(fixtureColour, fixtureNormal, fixtureView, length(fixtureView), fixtureExposure),0.75);}")
         vertex = "#version 330 compatibility\nvoid main(){gl_Position=gl_Vertex;}"
         stages = []
         for text, stage in ((vertex, "vsh"), (fragment, "fsh")):

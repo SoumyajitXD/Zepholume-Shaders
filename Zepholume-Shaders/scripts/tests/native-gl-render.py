@@ -58,6 +58,10 @@ def main():
     parser.add_argument("--perspective", action="store_true", help="Perspective projection at fixture depth")
     parser.add_argument("--depth", type=float, default=0.5, help="Positive view-space depth")
     parser.add_argument("--skip-draw", action="store_true", help="Negative self-test: require clear-color detection")
+    parser.add_argument("--expect-discard", action="store_true", help="Require fragment discard (clear color unchanged)")
+    parser.add_argument("--blend", action="store_true", help="Enable standard SRC_ALPHA/ONE_MINUS_SRC_ALPHA blending")
+    parser.add_argument("--alpha-pattern", choices=("solid", "sparse"), default="solid",
+                        help="Texture alpha distribution (solid 1x1 or sparse 64x64 25%% coverage)")
     parser.add_argument("--skip-png", action="store_true", help="Keep float pixels and JSON without a normalized preview")
     parser.add_argument("--size", type=int, default=32, help="Square fixture size, 32–1024 pixels")
     parser.add_argument("--timing-draws", type=int, default=0, help="GPU timer-query workload per repetition")
@@ -129,7 +133,9 @@ def main():
         tex_parameter = legacy("glTexParameteri", None, u, u, i)
         delete_textures = legacy("glDeleteTextures", None, i, C.POINTER(u))
         viewport = legacy("glViewport", None, i, i, i, i)
+        enable = legacy("glEnable", None, u)
         disable = legacy("glDisable", None, u)
+        blend_func = legacy("glBlendFunc", None, u, u)
         clear_color = legacy("glClearColor", None, f, f, f, f)
         clear = legacy("glClear", None, u)
         read_pixels = legacy("glReadPixels", None, i, i, i, i, u, u, p)
@@ -180,8 +186,23 @@ def main():
             active_texture(0x84C0 + unit)
             bind_texture(0x0DE1, textures[unit + 1])
             byte = round(value * 255)
-            pixel = (C.c_ubyte * 4)(byte, byte, byte, round(args.alpha * 255) if unit == 0 else 255)
-            tex_image(0x0DE1, 0, 0x8058, 1, 1, 0, 0x1908, 0x1401, C.cast(pixel, p))
+            if unit == 0 and args.alpha_pattern == "sparse":
+                tex_w = 64
+                buf = (C.c_ubyte * (tex_w * tex_w * 4))()
+                a_byte = round(args.alpha * 255)
+                for ty in range(tex_w):
+                    for tx in range(tex_w):
+                        idx = (ty * tex_w + tx) * 4
+                        # 25% coverage in vertical rain-streak bands (hits center texel)
+                        on = (tx % 4) == 0
+                        buf[idx] = byte
+                        buf[idx + 1] = byte
+                        buf[idx + 2] = byte
+                        buf[idx + 3] = a_byte if on else 0
+                tex_image(0x0DE1, 0, 0x8058, tex_w, tex_w, 0, 0x1908, 0x1401, C.cast(buf, p))
+            else:
+                pixel = (C.c_ubyte * 4)(byte, byte, byte, round(args.alpha * 255) if unit == 0 else 255)
+                tex_image(0x0DE1, 0, 0x8058, 1, 1, 0, 0x1908, 0x1401, C.cast(pixel, p))
             for parameter, setting in ((0x2801, 0x2600), (0x2800, 0x2600), (0x2802, 0x812F), (0x2803, 0x812F)):
                 tex_parameter(0x0DE1, parameter, setting)
         framebuffer = u()
@@ -195,6 +216,9 @@ def main():
         viewport(0, 0, width, height)
         for capability in (0x0BE2, 0x0B71, 0x0B44, 0x0BD0, 0x8DB9):
             disable(capability)  # blend, depth, cull, dither, framebuffer sRGB
+        if args.blend:
+            enable(0x0BE2)
+            blend_func(0x0302, 0x0303)  # GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA
         # RGBA32F must retain values beyond normalized RGBA8. Probe readback
         # before the shader draw, then restore the fixture's distinct clear color.
         probe_value = (-0.25, 0.125, 1.25, 0.5)
@@ -274,8 +298,9 @@ def main():
         center = list(pixels[center_offset:center_offset + 4])
         finite = all(math.isfinite(v) for v in pixels)
         changed = any(abs(center[j] - [0.03125, 0.0625, 0.125, 0.25][j]) > 0.01 for j in range(4))
-        if error or not finite or not changed:
-            raise RuntimeError(f"Draw/readback failed: GL error 0x{error:04x}, finite={finite}, changed={changed}, center={center}")
+        expected_changed = not (args.skip_draw or args.expect_discard)
+        if error or not finite or (changed != expected_changed):
+            raise RuntimeError(f"Draw/readback failed: GL error 0x{error:04x}, finite={finite}, changed={changed}, expected_changed={expected_changed}, center={center}")
         timing = {"status": "NOT MEASURED"}
         if args.timing_draws:
             if args.timing_draws < 1:

@@ -82,7 +82,7 @@ option.ZEPH_FOG_QUALITY.comment=Controls rain-responsive cloud fog attenuation.
 option.ZEPH_ATMOSPHERE_QUALITY=Atmosphere quality
 value.ZEPH_ATMOSPHERE_QUALITY.0=Lite
 value.ZEPH_ATMOSPHERE_QUALITY.1=Balanced
-option.ZEPH_ATMOSPHERE_QUALITY.comment=Enables the bounded atmospheric fog curve.
+option.ZEPH_ATMOSPHERE_QUALITY.comment=Enables the directional fog curve on Balanced or higher. Low and Potato keep linear distance fog.
 
 option.ZEPH_CLOUD_QUALITY=Cloud lighting
 value.ZEPH_CLOUD_QUALITY.0=Off
@@ -95,12 +95,12 @@ value.ZEPH_CLOUD_TIER.1=Low
 value.ZEPH_CLOUD_TIER.2=Balanced
 value.ZEPH_CLOUD_TIER.3=High
 value.ZEPH_CLOUD_TIER.4=Ultra
-option.ZEPH_CLOUD_TIER.comment=Sets the bounded cloud-detail and lighting tier.
+option.ZEPH_CLOUD_TIER.comment=Higher tiers add shape, sunlight and fine detail. Heavy overcast reduces fine detail while keeping cloud coverage.
 
 option.ZEPH_WATER_QUALITY=Water surface
 value.ZEPH_WATER_QUALITY.0=Vanilla-compatible
 value.ZEPH_WATER_QUALITY.1=Zepholume
-option.ZEPH_WATER_QUALITY.comment=Enables analytical water transmission and sky reflection.
+option.ZEPH_WATER_QUALITY.comment=Enables analytical water transmission and adds sky reflection in the Overworld.
 
 option.ZEPH_WATER_TIER=Water quality tier
 value.ZEPH_WATER_TIER.0=Potato
@@ -115,12 +115,12 @@ value.ZEPH_WEATHER_QUALITY.0=Off
 value.ZEPH_WEATHER_QUALITY.1=Low
 value.ZEPH_WEATHER_QUALITY.2=High
 value.ZEPH_WEATHER_QUALITY.3=Ultra
-option.ZEPH_WEATHER_QUALITY.comment=Controls the strength of rain colour response; profile limits apply.
+option.ZEPH_WEATHER_QUALITY.comment=Controls the colour response of falling rain and snow. Off keeps precipitation visible.
 
 option.ZEPH_WATER_WAVES=Water movement
 value.ZEPH_WATER_WAVES.0=Off
 value.ZEPH_WATER_WAVES.1=On
-option.ZEPH_WATER_WAVES.comment=Enables subtle water movement at Balanced water tier or higher; profile limits apply.
+option.ZEPH_WATER_WAVES.comment=Enables subtle Overworld water movement at Balanced water tier or higher. Profile limits apply.
 
 option.ZEPH_UNDERWATER_QUALITY=Underwater atmosphere
 value.ZEPH_UNDERWATER_QUALITY.0=Off
@@ -143,7 +143,7 @@ option.ZEPH_WATER_REFLECTION=Water reflection
 value.ZEPH_WATER_REFLECTION.0=Off
 value.ZEPH_WATER_REFLECTION.1=Natural
 value.ZEPH_WATER_REFLECTION.2=Strong
-option.ZEPH_WATER_REFLECTION.comment=Controls sky reflection and celestial highlights on Zepholume water. Off retains transmission and can still show water movement.
+option.ZEPH_WATER_REFLECTION.comment=Controls Overworld sky reflection and celestial highlights. Off retains transmission and can still show water movement.
 
 option.ZEPH_WIND_STRENGTH=Vegetation wind
 value.ZEPH_WIND_STRENGTH.0=Off

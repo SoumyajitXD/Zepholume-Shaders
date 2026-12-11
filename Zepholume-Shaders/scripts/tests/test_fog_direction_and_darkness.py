@@ -32,23 +32,23 @@ for start, end in ((-0.5, 0.5), (0.25, 0.75), (0.0, 1e-6), (1.0, 1.0), (1.0, 0.5
         assert guarded == original
         if distance == start:
             assert guarded == (1.0 if end <= start else 0.0)
-# The current directional fog is not the abandoned fog-hoist treatment.
-# Check its intended angular behavior against an independent geometric oracle.
-# Source anchors ensure this test does not silently continue after removing it.
+# Check just the horizon-dependent part of the shared palette response.
+# The haze also has a separate weaker twilight contribution away from the horizon.
 for token in (
-    "float horizon = 1.0 - smoothstep(0.0, 0.44, abs(elevation));",
-    "float towardSun = zephSaturate(sunDot * 0.5 + 0.5);",
-    "warmWeight += clearTwilight * horizon * towardSun * towardSun * 0.15;",
+    "float horizon = 1.0 - smoothstep(0.0, 0.43, abs(elevation));",
+    "float sunward = zephSaturate(0.5 + 0.5 * sunDot);",
+    "float warmth = sunward * sunward;",
+    "clearTwilight * (0.24 + 0.76 * horizon)",
 ):
     assert token in atmosphere, f"Directional fog source changed: {token}"
 
 def directional_weight(ray, sun_direction, twilight):
-    t = min(1.0, abs(ray[1]) / 0.44)
+    t = min(1.0, abs(ray[1]) / 0.43)
     horizon = 1.0 - t * t * (3.0 - 2.0 * t)
     facing = max(0.0, min(1.0, (sum(a * b for a, b in zip(ray, sun_direction)) + 1.0) / 2.0))
     return twilight * horizon * facing**2
 
-# Unit directions at the horizon and zenith; twilight is zero in rain/night.
+# At the zenith the horizon-dependent twilight contribution goes to zero.
 for twilight in (0.0, 0.25, 1.0):
     facing = directional_weight((1, 0, 0), sun, twilight)
     sideways = directional_weight((0, 0, 1), sun, twilight)

@@ -1,6 +1,7 @@
 #ifndef ZEPHO_LIGHTING_GLSL
 #define ZEPHO_LIGHTING_GLSL
 
+#if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
 #ifndef ZEPH_HAS_SUN_POSITION
 uniform vec3 sunPosition;
 #endif
@@ -11,6 +12,7 @@ uniform vec3 moonPosition;
 float zephDaylightFromSun() {
     return zephDaylightFromDirection(sunPosition);
 }
+#endif
 
 // Lightmap UVs address the centers of sixteen texels. Use the full [0,1]
 // light-level range for artistic controls while leaving texture sampling alone.
@@ -94,7 +96,16 @@ vec3 zephTerrainSolarLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, f
 #if ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0
     // Known light-emitting blocks retain their base lightmapped appearance
     // even in enclosed rooms. The loader still determines their light level.
-    if (material == 10110.0) return linearColour;
+    if (material >= 10110.0) {
+        if (material == 10110.0) {
+            float luma = dot(max(linearColour, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722));
+            return linearColour * (1.0 + 0.10 * zephSaturate(luma));
+        }
+        if (material == 10112.0) {
+            float heat = smoothstep(0.07, 0.66, linearColour.r);
+            return linearColour * mix(vec3(0.97, 0.89, 0.94), vec3(1.0, 1.13, 1.05), heat);
+        }
+    }
 #endif
     vec2 levels = zephLightingLevels(lightCoord);
     float skyWeight = zephSceneSkyWeightFromLevels(levels);
@@ -111,8 +122,8 @@ vec3 zephTerrainSolarLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, f
     // Diffuse sky reaches farther under eaves than direct sun or moon. Use
     // the upper skylight levels for the key and retain ambient below them.
     float keyExposure = smoothstep(10.0 / 15.0, 14.0 / 15.0, levels.y);
-    float solarWeight = daylight * zephSaturate(sunElevation * 5.0 + 0.08) *
-                        (1.0 - 0.82 * weather) * keyExposure;
+    float solarWeight = daylight * zephSaturate(sunElevation * 6.0 + 0.1) *
+                        (1.0 - 0.90 * weather) * keyExposure;
     float directFace = max(facingSun, 0.0);
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY == 1
     lit *= mix(1.0, 0.96 + 0.05 * normalUp + solarWeight * (0.25 * directFace - 0.08), skyWeight);
@@ -128,19 +139,22 @@ vec3 zephTerrainSolarLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, f
     ambient *= 1.0 + 0.30 * night;
 #endif
     ambient *= 0.94 + 0.17 * upper - 0.15 * lower;
-    vec3 sunshine = mix(vec3(0.57, 0.47, 0.34), vec3(0.91, 0.38, 0.15), twilight);
-#if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 3
-    sunshine *= 1.15;
+    vec3 sunshine = mix(vec3(0.55, 0.45, 0.33), vec3(0.91, 0.38, 0.15), twilight);
+    // Subtle ground bounce and lunar key on Balanced (>=2), stronger on High/Ultra (>=3).
+    float bounceScale = ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 3 ? 1.0 : 0.65;
+    ambient += mix(vec3(0.008, 0.011, 0.018), vec3(0.014, 0.010, 0.004), daylight) * (lower * bounceScale * (1.0 - weather * 0.55));
     if (night > 0.0 && keyExposure > 0.0) {
         vec3 moonDir = zephSafeNormalize(moonPosition);
-        float moonVisibility = zephSaturate(dot(moonDir, worldUp) * 6.0 + 0.1);
-        float moonKey = max(dot(normal, moonDir), 0.0) * moonVisibility * night *
-                        (1.0 - 0.64 * weather) * keyExposure;
-        ambient += vec3(0.055, 0.11, 0.21) * moonKey;
+        float moonVisibility = zephSaturate(dot(moonDir, worldUp) * 6.0 + 0.1) *
+                               night * (1.0 - 0.85 * weather);
+        float moonKey = max(dot(normal, moonDir), 0.0) * moonVisibility * keyExposure;
+        ambient += vec3(0.06, 0.12, 0.22) * (moonKey * bounceScale);
     }
+#if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 3
+    sunshine *= 1.15;
 #endif
     vec3 outdoor = ambient + sunshine * (solarWeight * directFace);
-    outdoor = mix(outdoor, vec3(0.98 + 0.05 * normalUp), 0.50 * weather);
+    outdoor = mix(outdoor, vec3(0.84, 0.89, 0.96) * (0.90 + 0.07 * normalUp), 0.55 * weather);
     lit *= mix(vec3(1.0), outdoor, skyWeight);
 #endif
 
@@ -157,19 +171,34 @@ vec3 zephApplySceneLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, flo
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY == 0
     return linearColour;
 #elif defined(ZEPH_DIM_NETHER)
-    float upward = dot(normal, zephWorldUpView()) * 0.5 + 0.5;
-    vec3 lit = linearColour * mix(0.85, 1.05, upward);
+    float upward = zephSaturate(dot(normal, zephWorldUpView()) * 0.5 + 0.5);
+    vec3 lit = linearColour * mix(0.91, 1.055, upward);
+    vec2 levels = zephLightingLevels(lightCoord);
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 2
-    lit *= vec3(1.01225, 0.99475, 0.98425);
+    // Downward faces can catch warm reflected block light in lava caverns.
+    // Leave dim terrain and cool biome colours controlled by their lightmap.
+    float bounce = (1.0 - upward) * levels.x;
+#if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 3
+    bounce *= smoothstep(0.16, 0.92, levels.x);
 #endif
-    return zephBlockLightWarmth(lit, lightCoord, 0.0, 0.0);
+    lit *= 1.0 + bounce * vec3(0.08, 0.026, 0.005);
+#endif
+    return zephBlockLightWarmthFromLevels(lit, levels, 0.0, 0.0);
 #elif defined(ZEPH_DIM_END)
-    float upward = max(dot(normal, zephWorldUpView()), 0.0);
-    vec3 lit = linearColour * mix(0.88, 1.02, upward * 0.6 + 0.4);
+    float upward = clamp(dot(normal, zephWorldUpView()), -1.0, 1.0);
+    float top = max(upward, 0.0);
+    vec3 lit = linearColour * (0.96 + 0.10 * top);
+    vec2 levels = zephLightingLevels(lightCoord);
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 2
-    lit *= vec3(0.99125, 0.99125, 1.014);
+    // A dim cool ambient response recedes near a real emissive source.
+    float coolAmbient = (1.0 - levels.x) * (1.0 - 0.62 * top);
+    lit *= 1.0 + coolAmbient * vec3(-0.024, -0.010, 0.053);
+#if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 3
+    float overhang = max(-upward, 0.0);
+    lit *= 1.0 - 0.07 * overhang * overhang;
 #endif
-    return zephBlockLightWarmth(lit, lightCoord, 0.0, 0.0);
+#endif
+    return zephBlockLightWarmthFromLevels(lit, levels, 0.0, 0.0);
 #else
     vec3 worldUp = zephWorldUpView();
     vec3 sunDir = zephSafeNormalize(sunPosition);
@@ -221,5 +250,47 @@ vec3 zephApplySceneLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, flo
     return zephBlockLightWarmthFromLevels(lit, levels, daylight, weather);
 #endif
 }
+
+#if defined(ZEPH_TERRAIN_PROGRAM) && ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0 && (defined(ZEPH_DIM_NETHER) || defined(ZEPH_DIM_END))
+vec3 zephDimensionTerrainLighting(vec3 lightmapped, vec3 normal, vec2 lightCoord, float material) {
+    // Known emissives keep their lightmap and self colour instead of being
+    // dimmed as ceiling faces or recoloured by the ambient response.
+    if (material == 10110.0) return lightmapped;
+#ifdef ZEPH_DIM_NETHER
+    if (material == 10112.0) {
+        // Preserve the source texture. Warmer core values gain gold relief
+        // while the darker crust retains variation and red stays bounded.
+        float heat = smoothstep(0.07, 0.66, lightmapped.r);
+        vec3 tint = mix(vec3(0.97, 0.89, 0.94), vec3(1.0, 1.13, 1.05), heat);
+#if ZEPH_EFFECTIVE_MATERIAL_QUALITY >= 2
+        tint.g *= 1.0 + 0.08 * heat * heat;
+#endif
+        return lightmapped * tint;
+    }
+#endif
+    vec3 lit = zephApplySceneLighting(lightmapped, normal, lightCoord, 0.0);
+#ifdef ZEPH_DIM_NETHER
+    if (material == 10114.0) {
+        float top = max(dot(normal, zephWorldUpView()), 0.0);
+        lit *= mix(vec3(0.96, 0.96, 0.99), vec3(1.05, 1.04, 1.08), top);
+    }
+#endif
+#ifdef ZEPH_DIM_END
+    if (material == 10113.0) {
+        // Warm porous End stone stays distinct from the cool void even when
+        // softly lit. The lighting remains multiplicative at black.
+        lit *= vec3(1.072, 1.043, 1.005);
+#if ZEPH_EFFECTIVE_MATERIAL_QUALITY >= 2
+        float stoneTone = zephSaturate(dot(lightmapped, vec3(0.2126, 0.7152, 0.0722)) * 2.0);
+        lit *= 1.0 + stoneTone * vec3(0.030, 0.022, -0.015);
+#endif
+    } else if (material == 10115.0) {
+        float upward = clamp(dot(normal, zephWorldUpView()), -1.0, 1.0);
+        lit *= 1.0 + 0.04 * max(upward, 0.0) - 0.04 * max(-upward, 0.0);
+    }
+#endif
+    return lit;
+}
+#endif
 
 #endif

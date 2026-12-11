@@ -8,11 +8,22 @@ uniform vec3 fogColor;
 uniform float fogStart;
 uniform float fogEnd;
 uniform vec3 skyColor;
+#if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
 uniform vec3 moonPosition;
 uniform float rainStrength;
+#endif
 uniform int isEyeInWater;
 uniform int renderStage;
 #include "/lib/atmosphere.glsl"
+#if defined(ZEPH_DIM_END) && defined(ZEPH_SKY_TEXTURED)
+#include "/lib/dimension_atmosphere.glsl"
+#if ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+varying vec3 zephEndSkyViewPosition;
+#if ZEPH_EFFECTIVE_PROFILE_TIER >= 3
+uniform mat4 gbufferModelViewInverse;
+#endif
+#endif
+#endif
 
 varying vec2 zephSkyTexCoord;
 varying vec4 zephSkyVertexColour;
@@ -22,8 +33,8 @@ flat varying vec4 zephSkySun;
 
 vec3 zephWeatherSky(vec3 colour, float storm) {
     float luma = dot(colour, zephLumaWeights);
-    vec3 overcast = luma * mix(vec3(0.83, 0.90, 0.99), fogColor, 0.18);
-    return mix(colour, overcast, storm * 0.66);
+    vec3 overcast = zephOvercastColour(luma);
+    return mix(colour, overcast, storm * (0.88 - 0.13 * storm));
 }
 
 #ifndef ZEPH_SKY_TEXTURED
@@ -31,18 +42,23 @@ vec3 zephSkyDome(vec3 source, vec3 ray, vec3 worldUp, float elevation, float sun
                   float sunElevation, float daylight, float twilight, float storm) {
     float altitude = max(elevation, 0.0);
     float airPath = 0.17 / (0.17 + altitude);
-    vec3 dayCrown = mix(vec3(0.095, 0.285, 0.61), skyColor * vec3(0.46, 0.66, 1.0), 0.40);
-    vec3 daySkirt = mix(vec3(0.53, 0.73, 0.94), skyColor, 0.35);
-    vec3 nightCrown = vec3(0.006, 0.013, 0.036);
+    // Rayleigh-inspired per-channel path depth: red/green drop faster toward zenith than blue.
+    vec3 rayleighPath = vec3(airPath * airPath, mix(airPath * airPath, airPath, 0.45), airPath);
+    vec3 dayCrown = mix(vec3(0.11, 0.30, 0.60), skyColor * vec3(0.46, 0.66, 1.0), 0.40);
+    vec3 daySkirt = mix(vec3(0.57, 0.75, 0.93), skyColor, 0.35);
+    vec3 nightCrown = vec3(0.005, 0.011, 0.032) * mix(1.0, 0.78, smoothstep(0.15, 0.85, altitude));
     vec3 nightSkirt = vec3(0.038, 0.061, 0.116);
     vec3 crown = mix(nightCrown, dayCrown, daylight);
     vec3 skirt = mix(nightSkirt, daySkirt, daylight);
-    vec3 dome = mix(crown, skirt, airPath);
+    vec3 dome = mix(crown, skirt, rayleighPath);
     dome = mix(dome, source, daylight * 0.15);
 
     float sunward = zephSaturate(0.5 + 0.5 * sunDot);
     float ember = 1.0 - smoothstep(0.015, 0.54, altitude);
-    vec3 twilightColour = mix(vec3(0.30, 0.215, 0.35), vec3(0.93, 0.45, 0.22), sunward);
+    float golden = smoothstep(-0.08, 0.12, sunElevation);
+    vec3 twilightWarm = mix(vec3(0.68, 0.42, 0.44), vec3(0.93, 0.54, 0.31), golden);
+    vec3 twilightCool = mix(vec3(0.22, 0.18, 0.34), vec3(0.32, 0.23, 0.36), golden);
+    vec3 twilightColour = mix(twilightCool, twilightWarm, sunward);
     dome = mix(dome, twilightColour, twilight * ember * mix(0.22, 0.76, sunward * sunward));
 
 #if ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
@@ -51,12 +67,17 @@ vec3 zephSkyDome(vec3 source, vec3 ray, vec3 worldUp, float elevation, float sun
     dome = mix(dome, vec3(0.49, 0.31, 0.44), twilight * arch * antiSolar * antiSolar * 0.62);
 
     float clear = 1.0 - storm;
-    float sunLight = zephSolarIllumination(sunElevation, storm);
+    // At full overcast the cloud deck diffuses the direct disc halo.
+    float sunLight = zephSolarIllumination(sunElevation, storm) * clear;
     float solarShoulder = smoothstep(0.62, 1.0, sunDot);
     float solarCore = smoothstep(0.94, 0.999, sunDot);
+    // Transcendental-free rational Mie-inspired forward scatter aureole.
+    float oneMinusCos = max(1.0 - sunDot, 0.0);
+    float mieAureole = (0.14 / (0.14 + oneMinusCos * oneMinusCos)) * airPath * 0.19;
     vec3 sunlight = mix(vec3(1.0, 0.40, 0.13), vec3(0.91, 0.82, 0.61), smoothstep(0.0, 0.46, sunElevation));
     vec3 glow = sunlight * (solarShoulder * (0.12 * sunLight + 0.13 * twilight) +
-                            solarCore * solarCore * (0.38 * sunLight + 0.18 * twilight));
+                            solarCore * solarCore * (0.38 * sunLight + 0.18 * twilight) +
+                            mieAureole * (sunLight * 0.45 + twilight * 0.65));
 
     if (daylight < 1.0 && clear > 0.0) {
         vec3 moonDir = zephSafeNormalize(moonPosition);
@@ -119,6 +140,18 @@ void main() {
             }
         }
 #endif
+    }
+#elif defined(ZEPH_DIM_END) && defined(ZEPH_SKY_TEXTURED)
+    if (isEyeInWater == 0) {
+        float elevation = 0.0;
+        vec3 worldDir = vec3(0.0, 1.0, 0.0);
+#if ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+        elevation = zephWorldElevation(zephEndSkyViewPosition);
+#if ZEPH_EFFECTIVE_PROFILE_TIER >= 3
+        worldDir = zephSafeNormalize(mat3(gbufferModelViewInverse) * zephSafeNormalize(zephEndSkyViewPosition));
+#endif
+#endif
+        result = zephEndSkyColour(source.rgb, fogColor, elevation, worldDir);
     }
 #endif
     gl_FragData[0] = vec4(zephSaturate(result), clamp(source.a, 0.0, 1.0));

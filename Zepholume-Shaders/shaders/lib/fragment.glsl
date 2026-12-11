@@ -22,15 +22,17 @@ uniform float fogEnd;
 // the Iris/OptiFine compatibility surface; neither is Iris-exclusive.
 uniform int isEyeInWater;
 uniform float nightVision;
+#if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
 uniform float rainStrength;
 uniform vec3 sunPosition;
 uniform vec3 moonPosition;
+#endif
 varying vec2 zephLightCoord;
 varying vec4 zephVertexColour;
 #if defined(ZEPH_TERRAIN_PROGRAM) && ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0
 flat varying float zephTerrainMaterial;
 #endif
-#if !defined(ZEPH_HAND_PROGRAM) && (ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY > 0 || ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0 || (defined(ZEPH_WATER_PROGRAM) && ZEPH_EFFECTIVE_WATER_TIER > 0 && ZEPH_EFFECTIVE_WATER_QUALITY > 0))
+#if !defined(ZEPH_HAND_PROGRAM) && !defined(ZEPH_NO_DIRECTIONAL_LIGHTING) && (ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY > 0 || ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0 || (defined(ZEPH_WATER_PROGRAM) && ZEPH_EFFECTIVE_WATER_TIER > 0 && ZEPH_EFFECTIVE_WATER_QUALITY > 0))
 varying vec3 zephNormalView;
 #endif
 varying vec3 zephViewDirection;
@@ -59,7 +61,6 @@ flat varying float zephTranslucentMaterial;
 #if defined(ZEPH_WATER_PROGRAM) && ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0
 #include "/lib/translucent_material.glsl"
 #endif
-#include "/lib/weather.glsl"
 #undef ZEPH_HAS_RAIN_STRENGTH
 #undef ZEPH_HAS_SUN_POSITION
 #undef ZEPH_HAS_MOON_POSITION
@@ -88,7 +89,7 @@ void main() {
     // so the existing colour pipeline receives the game's lit colour.
     source.rgb *= texture2D(lightmap, zephLightCoord).rgb;
 #endif
-#if !defined(ZEPH_HAND_PROGRAM) && (ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY > 0 || ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0 || (defined(ZEPH_WATER_PROGRAM) && ZEPH_EFFECTIVE_WATER_TIER > 0 && ZEPH_EFFECTIVE_WATER_QUALITY > 0))
+#if !defined(ZEPH_HAND_PROGRAM) && !defined(ZEPH_NO_DIRECTIONAL_LIGHTING) && (ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY > 0 || ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0 || (defined(ZEPH_WATER_PROGRAM) && ZEPH_EFFECTIVE_WATER_TIER > 0 && ZEPH_EFFECTIVE_WATER_QUALITY > 0))
     // Do not normalize a normal on profiles/programs that have no consumer.
     // This makes Potato's direct scene path genuinely omit that source-level
     // analytical work instead of relying on later compiler elimination.
@@ -100,18 +101,35 @@ void main() {
     // lightmap, block-light warmth and display grade as the surrounding scene.
     // Avoid inventing a sun-facing response from a first-person normal.
     vec3 handLinear = zephDecodeDisplay(source.rgb);
-#if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY > 0 && ZEPH_BLOCK_LIGHT_WARMTH > 0
+#if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY > 0
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
+    vec2 handLevels = zephLightingLevels(zephLightCoord);
     float handDaylight = zephDaylightFromSun();
-#else
-    float handDaylight = 0.0;
+    float handSky = zephSceneSkyWeightFromLevels(handLevels);
+    // Keep outdoor night hands aligned with terrain ambient instead of glowing at 1.0x.
+    handLinear *= mix(1.0, mix(0.84, 1.0, handDaylight), handSky);
+#if ZEPH_BLOCK_LIGHT_WARMTH > 0
+    handLinear = zephBlockLightWarmthFromLevels(handLinear, handLevels, handDaylight, rainStrength);
 #endif
-    handLinear = zephBlockLightWarmth(handLinear, zephLightCoord, handDaylight, rainStrength);
+#elif ZEPH_BLOCK_LIGHT_WARMTH > 0
+    handLinear = zephBlockLightWarmth(handLinear, zephLightCoord, 0.0, 0.0);
+#endif
 #endif
 #if ZEPH_CAVE_DARKNESS > 0 && !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
     handLinear *= zephCaveLightMultiplier(zephLightCoord);
 #endif
     graded = zephGradeLinearScene(handLinear);
+#elif defined(ZEPH_NO_DIRECTIONAL_LIGHTING)
+    vec3 linear = zephDecodeDisplay(source.rgb);
+#if defined(ZEPH_LIGHTMAP_LIT_PROGRAM) && ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY > 0 && ZEPH_BLOCK_LIGHT_WARMTH > 0
+#if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
+    float particleDaylight = zephDaylightFromSun();
+    linear = zephBlockLightWarmth(linear, zephLightCoord, particleDaylight, rainStrength);
+#else
+    linear = zephBlockLightWarmth(linear, zephLightCoord, 0.0, 0.0);
+#endif
+#endif
+    graded = zephGradeLinearScene(linear);
 #else
     vec3 linear;
 #ifdef ZEPH_FRAGMENT_WATER_DISTANCE
@@ -130,8 +148,14 @@ void main() {
     const float terrainMaterial = 0.0;
 #endif
     linear = zephTerrainSolarLighting(linear, normal, zephLightCoord, rainStrength, terrainMaterial, zephViewDirection);
+#elif defined(ZEPH_TERRAIN_PROGRAM) && ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0 && (defined(ZEPH_DIM_NETHER) || defined(ZEPH_DIM_END))
+    linear = zephDimensionTerrainLighting(linear, normal, zephLightCoord, zephTerrainMaterial);
 #elif ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY > 0
+#if defined(ZEPH_DIM_NETHER) || defined(ZEPH_DIM_END)
+    linear = zephApplySceneLighting(linear, normal, zephLightCoord, 0.0);
+#else
     linear = zephApplySceneLighting(linear, normal, zephLightCoord, rainStrength);
+#endif
 #endif
 #if defined(ZEPH_WATER_PROGRAM) && ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0
     linear = zephTranslucentResponse(linear, normal, zephViewDirection, zephTranslucentMaterial);
@@ -141,9 +165,6 @@ void main() {
 #endif
 #ifdef ZEPH_FRAGMENT_WATER_DISTANCE
     }
-#endif
-#ifdef ZEPH_WEATHER_PROGRAM
-    linear = zephWeatherResponse(linear);
 #endif
     graded = zephGradeLinearScene(linear);
 #endif

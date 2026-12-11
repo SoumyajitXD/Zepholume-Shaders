@@ -34,7 +34,7 @@ try:
         noon = indirect(sun=(0.0, 1.0, 0.0), view=(-1.0, 0.0, 0.0))
         night = indirect(sun=(0.0, -1.0, 0.0), view=(-1.0, 0.0, 0.0))
         assert min(noon) > 0.002
-        assert all(abs(dark - light * 0.52) < 2e-6 for dark, light in zip(night, noon)), tier
+        assert all(abs(dark - light * 0.48) < 2e-6 for dark, light in zip(night, noon)), tier
 
         # Mirror the reflected ray about the sky zenith while keeping Fresnel,
         # solar elevation, and incidence constant.
@@ -48,11 +48,13 @@ try:
         storm_toward = draw(rain=1.0)
         storm_away = draw(rain=1.0, view=(0.97, 0.21, 0.0))
         assert max(abs(a - b) for a, b in zip(storm_toward, storm_away)) < 2e-6
+        nearly_overcast = draw(rain=0.999)
+        assert max(abs(a - b) for a, b in zip(storm_toward, nearly_overcast)) < 0.001
 
         lit = (0.4, 0.25, 0.1)
         closed = draw(colour=lit, exposure=0.0)
         almost_closed = draw(colour=lit, exposure=1e-5)
-        closed_expected = tuple(x * x * scale for x, scale in zip(lit, (0.88, 0.98, 0.96)))
+        closed_expected = tuple(x * x * scale for x, scale in zip(lit, (0.90, 0.99, 0.94)))
         assert max(abs(a - b) for a, b in zip(closed, closed_expected)) < 2e-6
         assert max(abs(a - b) for a, b in zip(closed, almost_closed)) < 1e-5
         print(f"Water tier {tier}: nighttime attenuation, weather, direction and enclosure passed")

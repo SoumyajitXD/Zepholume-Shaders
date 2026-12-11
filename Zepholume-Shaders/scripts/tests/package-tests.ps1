@@ -42,7 +42,7 @@ if ($Package -and $env:ZEPH_PACKAGE_FIXTURE_CONFLICT) {
     $builder = Join-Path $fixture 'scripts/package.ps1'
     $defaultOutput = Join-Path $work 'default-name'
     & $builder -OutputDirectory $defaultOutput -RequireCleanSource
-    Assert-Package 'default name must identify the final release' (Test-Path -LiteralPath (Join-Path $defaultOutput 'Zepholume-Shaders-1.0.9.zip'))
+    Assert-Package 'default name must identify the final release' (Test-Path -LiteralPath (Join-Path $defaultOutput 'Zepholume-Shaders-1.1.0.zip'))
     $output = Join-Path $work 'ordered'
     & $builder -OutputDirectory $output -OutputName 'fixture.zip'
     Add-Type -AssemblyName System.IO.Compression.FileSystem

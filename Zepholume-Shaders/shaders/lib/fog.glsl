@@ -1,6 +1,28 @@
 #ifndef ZEPHO_FOG_GLSL
 #define ZEPHO_FOG_GLSL
 #include "/lib/atmosphere.glsl"
+#if defined(ZEPH_DIM_NETHER) || defined(ZEPH_DIM_END)
+#include "/lib/dimension_atmosphere.glsl"
+#endif
+
+#if ZEPH_EFFECTIVE_PROFILE_TIER > 0
+vec3 zephUnderwaterFogColour() {
+    // Bounded, distance-fog-driven absorption tint, not Beer-Lambert.
+    // Keeps the loader's biome/water fog as anchor, gently reduces warm
+    // transmission, and preserves readable caves under night vision.
+    vec3 absorbed = fogColor * vec3(0.76, 0.96, 0.93);
+#if ZEPH_EFFECTIVE_PROFILE_TIER == 1
+    float absorption = 0.20;
+#elif ZEPH_EFFECTIVE_PROFILE_TIER == 2
+    float absorption = 0.30;
+#elif ZEPH_EFFECTIVE_PROFILE_TIER == 3
+    float absorption = 0.36;
+#else
+    float absorption = 0.42;
+#endif
+    return mix(absorbed, fogColor, zephSaturate(nightVision) * 0.45) * absorption + fogColor * (1.0 - absorption);
+}
+#endif
 
 vec3 zephFogColour(vec3 viewDir) {
     // Iris/OptiFine define 2 as lava and 3 as powdered snow. These media own
@@ -9,52 +31,22 @@ vec3 zephFogColour(vec3 viewDir) {
 #if ZEPH_EFFECTIVE_PROFILE_TIER == 0
     // Potato deliberately retains the loader-provided water/biome fog exactly.
     if (isEyeInWater == 1) return fogColor;
-#else
-    if (isEyeInWater == 1) {
-        // This is a bounded, distance-fog-driven absorption tint, not a
-        // Beer-Lambert simulation.  It keeps the loader's biome/water fog as
-        // the anchor, gently reduces long-distance warm transmission, and
-        // avoids an independently fluorescent blue water colour.
-        vec3 absorbed = fogColor * vec3(0.76, 0.96, 0.93);
-#if ZEPH_EFFECTIVE_PROFILE_TIER == 1
-        float absorption = 0.20;
-#elif ZEPH_EFFECTIVE_PROFILE_TIER == 2
-        float absorption = 0.30;
-#elif ZEPH_EFFECTIVE_PROFILE_TIER == 3
-        float absorption = 0.36;
-#else
-        float absorption = 0.42;
 #endif
-        // Night vision restores part of the loader fog colour, preserving
-        // readable underwater caves without a special brightness path.
-        return mix(absorbed, fogColor, zephSaturate(nightVision) * 0.45) * absorption + fogColor * (1.0 - absorption);
-    }
+#if defined(ZEPH_DIM_NETHER) || defined(ZEPH_DIM_END)
+#if ZEPH_EFFECTIVE_PROFILE_TIER > 0
+    if (isEyeInWater == 1) return zephUnderwaterFogColour();
 #endif
-#ifdef ZEPH_DIM_NETHER
-#if ZEPH_EFFECTIVE_PROFILE_TIER == 0
-    return fogColor;
-#else
-    // Preserve the loader's intensity, including black, while suggesting a
-    // warmer lower haze and a darker, less saturated ceiling atmosphere.
-    float up = zephSaturate(zephWorldElevation(viewDir) * 0.5 + 0.5);
-    vec3 netherTint = mix(vec3(0.52, 0.12, 0.035), vec3(0.28, 0.12, 0.11), up);
-    return zephHazeTint(fogColor, netherTint, 0.30);
+    float elevation = 0.0;
+#if ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+    elevation = zephWorldElevation(viewDir);
 #endif
-#elif defined(ZEPH_DIM_END)
-#if ZEPH_EFFECTIVE_PROFILE_TIER == 0
-    return fogColor;
-#else
-    float up = zephSaturate(zephWorldElevation(viewDir) * 0.5 + 0.5);
-    vec3 endTint = mix(vec3(0.20, 0.16, 0.25), vec3(0.13, 0.16, 0.30), up);
-    return zephHazeTint(fogColor, endTint, 0.24);
-#endif
+    return zephDimensionFogColour(fogColor, elevation);
 #elif ZEPH_EFFECTIVE_PROFILE_TIER == 0
     return fogColor;
 #else
-    vec3 sunDir = zephSafeNormalize(sunPosition);
-    // Both palette weights use the same world-space elevation. Compute it
-    // once instead of repeating the normalization and world-up projection.
+    if (isEyeInWater == 1) return zephUnderwaterFogColour();
     vec3 worldUp = zephWorldUpView();
+    vec3 sunDir = zephSafeNormalize(sunPosition);
     float sunElevation = dot(sunDir, worldUp);
     float daylight = zephDaylightFromElevation(sunElevation);
     float storm = zephSaturate(rainStrength);
@@ -62,7 +54,7 @@ vec3 zephFogColour(vec3 viewDir) {
     float elevation = 0.0;
     float sunDot = 0.0;
 #if ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
-    if (clearTwilight > 0.0) {
+    if (clearTwilight > 0.0 || (daylight > 0.0 && storm < 1.0)) {
         vec3 direction = zephSafeNormalize(viewDir);
         elevation = dot(direction, worldUp);
         sunDot = dot(direction, sunDir);
@@ -92,6 +84,10 @@ float zephFogFactor(float d, float viewDirectionY) {
 #endif
         return zephSaturate(factor);
     }
+#if defined(ZEPH_DIM_NETHER) || defined(ZEPH_DIM_END)
+    return zephDimensionFogFactor(zephFogProgress(d));
+#else
     return zephAtmosphereFactor(d, viewDirectionY, rainStrength);
+#endif
 }
 #endif

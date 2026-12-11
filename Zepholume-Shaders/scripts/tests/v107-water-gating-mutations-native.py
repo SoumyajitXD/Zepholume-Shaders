@@ -14,7 +14,7 @@ common = (root / 'common.glsl').read_text(encoding='utf-8')
 water = (root / 'water.glsl').read_text(encoding='utf-8')
 mutations = (
     ('enclosed sky leak', 'if (skyExposure <= 0.0) return transmission;', 'skyExposure = 1.0;'),
-    ('lost solar lobe', 'zephSpecularLobe(sunNdotH) * sunWeight;', 'zephSpecularLobe(sunNdotH) * 0.0;'),
+    ('lost solar lobe', 'zephWaterSpecularLobe(sunNdotH, mix(0.07, 0.36, storm)) * sunWeight;', 'zephWaterSpecularLobe(sunNdotH, mix(0.07, 0.36, storm)) * 0.0;'),
 )
 case = dict(tier=2, dimension='Overworld', normal=(0., 1., 0.),
             view=(0., 1., 0.), sun=(0., 1., 0.), moon=(0., -1., 0.),

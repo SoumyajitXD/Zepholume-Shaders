@@ -89,4 +89,36 @@ float zephDaylightFromDirection(vec3 lightDirection) {
 float zephTwilightFromDirection(vec3 lightDirection) {
     return zephTwilightFromElevation(zephWorldElevation(lightDirection));
 }
+
+const vec3 zephLumaWeights = vec3(0.2126, 0.7152, 0.0722);
+
+#if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
+// Shared overcast endpoint for sky, clouds, weather, terrain, and water.
+vec3 zephOvercastColour(float luminance) {
+    return luminance * vec3(0.80, 0.87, 0.94);
+}
+
+// Analytical Overworld sky reflection colour for water and atmospheric consumers.
+vec3 zephOverworldSkyReflection(vec3 baseSkyDisplay, float elevation, float sunDot,
+                                float daylight, float twilight, float storm) {
+    float altitude = max(elevation, 0.0);
+    float airPath = 0.17 / (0.17 + altitude);
+    vec3 dayCrown = mix(vec3(0.12, 0.32, 0.60), baseSkyDisplay * vec3(0.46, 0.66, 1.0), 0.40);
+    vec3 daySkirt = mix(vec3(0.57, 0.75, 0.93), baseSkyDisplay, 0.35);
+    vec3 nightCrown = mix(vec3(0.008, 0.016, 0.042), baseSkyDisplay * 0.65, 0.65);
+    vec3 nightSkirt = mix(vec3(0.038, 0.061, 0.116), baseSkyDisplay * 0.78, 0.75);
+    vec3 sky = mix(mix(nightCrown, dayCrown, daylight), mix(nightSkirt, daySkirt, daylight), airPath);
+    if (twilight > 0.0) {
+        float sunward = zephSaturate(0.5 + 0.5 * sunDot);
+        float ember = 1.0 - smoothstep(0.015, 0.54, altitude);
+        vec3 twilightColour = mix(vec3(0.30, 0.215, 0.35), vec3(0.91, 0.52, 0.31), sunward);
+        sky = mix(sky, twilightColour, twilight * ember * mix(0.22, 0.76, sunward * sunward));
+    }
+    if (storm > 0.0) {
+        vec3 overcast = zephOvercastColour(dot(sky, zephLumaWeights));
+        sky = mix(sky, overcast, storm * (0.85 - 0.15 * storm));
+    }
+    return zephSaturate(sky);
+}
+#endif
 #endif

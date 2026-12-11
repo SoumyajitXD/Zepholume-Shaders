@@ -8,6 +8,8 @@ varying vec4 zephSkyVertexColour;
 varying vec3 zephSkyViewPosition;
 flat varying vec4 zephSkySun;
 uniform vec3 sunPosition;
+#elif defined(ZEPH_DIM_END) && defined(ZEPH_SKY_TEXTURED) && ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+varying vec3 zephEndSkyViewPosition;
 #endif
 
 void main() {
@@ -18,6 +20,8 @@ void main() {
     zephSkyViewPosition = viewPosition.xyz;
     vec3 sunDir = zephSafeNormalize(sunPosition);
     zephSkySun = vec4(sunDir, dot(sunDir, zephWorldUpView()));
+#elif defined(ZEPH_DIM_END) && defined(ZEPH_SKY_TEXTURED) && ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+    zephEndSkyViewPosition = viewPosition.xyz;
 #endif
     zephSkyTexCoord = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     zephSkyVertexColour = gl_Color;

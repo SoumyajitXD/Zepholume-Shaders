@@ -17,11 +17,15 @@ float zephLuminance(vec3 colour) {
 }
 
 vec3 zephHighlightCompress(vec3 colour) {
-    // Keep ordinary lightmapped colour unchanged. Only values above display
-    // white need a shoulder; compressing the entire 0..1 range darkened terrain
-    // while the independently rendered sky stayed bright.
+    // Scalar peak-preserving shoulder keeps bright water glints, warm lights,
+    // and emissives from shifting hue while keeping 0..0.78 untouched.
     vec3 positive = max(colour, vec3(0.0));
-    return positive / (vec3(1.0) + max(positive - vec3(1.0), vec3(0.0)) * 0.58);
+    float peak = max(positive.r, max(positive.g, positive.b));
+    if (peak > 0.78) {
+        float excess = peak - 0.78;
+        positive *= 1.0 - excess * excess / (peak * (0.22 + excess));
+    }
+    return positive;
 }
 
 vec3 zephApplySaturation(vec3 colour, float amount) {

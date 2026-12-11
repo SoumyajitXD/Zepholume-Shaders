@@ -270,8 +270,9 @@ foreach ($case in @(
     $lit = [double][single]([single]$case.Albedo * [single]$case.Lightmap)
     Assert-Near "lightmap irradiance $($case.Name)" $lit $case.Expected 0.0000001 | Out-Null
 }
+$colourSpace = Get-Content -LiteralPath (Join-Path $projectRoot 'shaders/lib/colour_space.glsl') -Raw
 if ($lighting -notmatch 'if\s*\(skyWeight\s*<=\s*0\.0\)\s*return\s+lit;' -or
-    $colour -notmatch 'linear\s*\*=\s*1\.0\s*-\s*excess\s*\*\s*excess\s*/\s*\(peak\s*\*\s*\(0\.22\s*\+\s*excess\)\)') {
+    ($colour + $colourSpace) -notmatch '1\.0\s*-\s*excess\s*\*\s*excess\s*/\s*\(peak\s*\*\s*\(0\.22\s*\+\s*excess\)\)') {
     throw 'Terrain regression: the skylight gate or hue-preserving highlight shoulder is missing.'
 }
 if ($lighting -notmatch 'keyExposure\s*=\s*smoothstep\(10\.0 / 15\.0, 14\.0 / 15\.0, levels\.y\)' -or

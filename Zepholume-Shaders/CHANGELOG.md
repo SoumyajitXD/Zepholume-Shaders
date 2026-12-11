@@ -1,5 +1,56 @@
 # Changelog
 
+## 1.1.0 — released
+
+- Overworld atmosphere, sky, sun/moon, and clouds: reworked the sky dome with a Rayleigh-inspired per-channel path, rational Mie forward-scattering aureole, smooth golden-to-blue-hour twilight progression, and unified scalar peak-preserving highlight compression in `colour_space.glsl`; unified the overcast horizon palette across sky, fog, clouds, weather, and water; vectorized `zephCloudField` with `uvec4` lattice hashing, gated twilight/overcast shading, and added anti-solar dusk tinting on cloud undersides.
+- Water and underwater rendering: drove Balanced+ Overworld water reflections from the analytical sky model, added distance-faded and grazing-faded ripples, deduplicated underwater fog absorption, disabled Potato underwater tinting (`ZEPH_UNDERWATER_QUALITY:0`), and removed `zephWaterWorldXZ` varying interpolation in favor of `.xz`-only `gbufferModelViewInverse` in `zephWaterPhasePosition`.
+- Weather and particle specialization: added a dedicated `gbuffers_weather` program with early-discard on transparent texels (`source.a <= 0.001`) and parallel `lightmap` fetch, omitted directional normal/storm lighting (`ZEPH_NO_DIRECTIONAL_LIGHTING`) on camera-facing particle and basic passes (`gbuffers_textured`, `gbuffers_textured_lit`, `gbuffers_basic`), and guarded clear-weather grading (`rainStrength <= 0.0`).
+- Nether and End treatments: added a portable `fogColor`-anchored 5-biome Nether classifier (`Nether Wastes`, `Crimson Forest`, `Warped Forest`, `Soul Sand Valley`, `Basalt Deltas`) with ordered `smoothstep` fog purity transitions and basalt/blackstone/soul-light/magma support; overhauled the End sky with a restrained indigo-violet horizon, violet void glow, and world-space cosmic nebula bands on High/Ultra; compiled Overworld-only declarations out of non-Overworld wrappers.
+- Quality profiles, validation, and evidence boundaries: preserved five profiles (`Potato`, `Low`, `Balanced` default, `High`, `Ultra`) and the single-colour-target layout; migrated five legacy V1.0.7 literal-token tests to native OpenGL checks and added V1.1.0 specialization, pixel-lock, weather, and Nether fog purity tests. Offline GLSL, native Intel OpenGL, and Iris/Oculus loader transformation checks passed on the V1.1.0-dev.5 source; synthetic micro-benchmarks showed reduced cost on Water-Ultra, Clouds-Ultra, and Weather passes, while in-game Minecraft runtime and physical AMD/NVIDIA verification remain unverified in automated checks.
+- Promoted the developer-approved V1.1.0-dev.5 shader payload with finalized `V1.1.0` release metadata.
+
+## 1.1.0-dev.5 — unreleased
+
+- Use ordered GLSL smoothstep edges for the Nether fog purity transition and add a targeted native regression fixture.
+- Terrain performance recovery remains unproven; dev.5 runtime testing is pending.
+
+## 1.1.0-dev.4 — unreleased
+
+- Refine the End sky with a restrained violet void glow and richer cosmic tint on supported profiles.
+- Skip foliage view-scattering direction work when its solar contribution is zero; retain the existing appearance and profile distinctions.
+- Repair validator regression fixtures and update candidate packaging metadata.
+- Minecraft visual review, gameplay frame times, and physical AMD/NVIDIA testing remain pending.
+
+## 1.1.0-dev.3 — unreleased
+
+- Performance recovery across Water-Ultra, Clouds-Ultra, and Weather:
+  - Water (`water.glsl`, `vertex.glsl`): remove `zephWaterWorldXZ` varying interpolation, use `.xz`-only `gbufferModelViewInverse` in `zephWaterPhasePosition`, hoist `worldUp` and `facetNdotV`, combine `top * grazing` into `rippleMask`, pre-scale `scaledWorld`, and replace `reflect(-viewDir, normal)` with `2.0 * signedNdotV * normal - viewDir` (Water-Ultra `11.1542 ms` -> `10.4761 ms`, faster than matched dev.1 `11.0161 ms` and V1.0.9 `10.8419 ms`).
+  - Clouds (`cloud_fragment.glsl`): vectorize `zephCloudField` with `uvec4` SIMD lattice hashing, gate twilight/overcast shading, collapse double `zephOvercastColour` into one call, and reuse `ray`/`rayElevation`/`sunDot` in `zephOpenAirHaze` (Clouds-Ultra `15.1082 ms` -> `14.1705 ms`, faster than dev.1 `14.5383 ms`).
+  - Weather (`weather.glsl`): issue `lightmap` texture fetch in parallel with `texture` before early `discard` and replace `smoothstep` with linear clamp (Weather-Opaque `1.0507 ms` -> `0.9369 ms`; Weather-Sparse-Blend `2.3395 ms` -> `2.1204 ms`).
+- Overworld atmosphere, lighting, materials, and vegetation:
+  - Rayleigh-inspired per-channel sky path, rational Mie forward-scatter aureole, smooth golden-to-blue-hour twilight progression, and unified scalar peak-preserving highlight compression in `colour_space.glsl`.
+  - Balanced-tier ground bounce and lunar key, hand-light outdoor night alignment, Overworld lava/emissive core polish, night-gated foliage skylight, view-sun foliage backlighting, cool snow shadow preservation, stone mineral sheen, and distance-faded vegetation wind with `cos(phase)` quadrature and crop sway (`10111`).
+- Nether 3.0 & End 3.0:
+  - Portable `fogColor`-anchored 5-biome Nether classifier (`Nether Wastes`, `Crimson Forest`, `Warped Forest`, `Soul Sand Valley`, `Basalt Deltas`) with Blindness-safe gating and basalt/blackstone (`10114`) + soul light (`10110`) + magma (`10112`) support.
+  - Restrained End indigo-violet horizon, world-space analytical cosmic nebula bands on High/Ultra with 8-bit dither on Ultra, and Purpur (`10115`) polish.
+- Regression suite: migrated all five legacy V1.0.7 literal-token tests (`v107-cloud-coverage.py`, `v107-cloud-material-tests.py`, `v107-cloud-sky-lighting.py`, `v107-ambient-tint-tests.py`, `v107-vegetation-tests.py`) to native Intel OpenGL execution checks with negative controls.
+
+## 1.1.0-dev.2 — unreleased
+
+- Second-generation weather and particle optimization: early-discard transparent precipitation texels (`source.a <= 0.001`) before lightmap/grading/fog, guard clear-weather grading (`rainStrength <= 0.0`), and omit directional normal/storm lighting (`ZEPH_NO_DIRECTIONAL_LIGHTING`) on camera-facing particle and untextured basic passes (`gbuffers_textured`, `gbuffers_textured_lit`, `gbuffers_basic`).
+- Overworld atmosphere, fog, and water cohesion: unify overcast colour across sky, fog, clouds, weather, and water; add Mie forward-scattering horizon aureole and sunward aerial perspective; restore lazy view-ray normalization in `zephFogColour` and deduplicate underwater fog absorption; interpolate water world XZ (`zephWaterWorldXZ`) in the vertex shader, declare it in `water.glsl` for standalone include self-containment, fade grazing ripples, and drive Balanced+ water reflections from the analytical Overworld sky model.
+- Lighting and cloud refinement: unify terrain solar/lunar illumination weights, add subtle High/Ultra ground-bounce fill, and add twilight anti-solar dusk tinting on cloud undersides.
+- Nether and End refinement: improve Nether biome fog separation (neutral ash/basalt vs cool warped vs warm crimson) and End upper-dome cosmic depth, while compiling out Overworld-only `rainStrength`/`sunPosition`/`moonPosition` declarations in non-Overworld wrappers.
+- Profile differentiation: disable Potato underwater tinting (`ZEPH_UNDERWATER_QUALITY:0`) and differentiate High/Ultra precipitation contrast.
+
+## 1.1.0-dev.1 — unreleased
+
+- Give rain and snow a dedicated program. Preserve vanilla lightmap and texture alpha, remove scene and material shading from overlapping precipitation layers, and skip near fog distance work where the result is unchanged.
+- Rework the Overworld sky dome, cloud tiers, lighting, terrain haze, and wind. Retain a shared horizon palette and fade fine cloud detail under dense overcast.
+- Refine analytical water transmission, distance-faded ripples, and celestial glints. Keep flat water material classification and the waterfall interpolation path. Compile wave and sky reflection work out of Nether and End water.
+- Add distinct Nether biome-sensitive fog and material cues, along with a dark End sky and independent terrain and distance palettes.
+- Preserve the five presets, Balanced defaults, GLSL 330 compatibility, and the single color target. In-game visual and gameplay performance testing is pending.
+
 ## 1.0.9 — released
 
 - Reworked Overworld terrain lighting around directional sun, hemispheric ambient, and a higher-tier moon contribution. Direct light attenuates sooner under cover than ambient fill. Selected foliage and block materials respond to light direction. Classified emitters preserve their lightmapped appearance under cover.

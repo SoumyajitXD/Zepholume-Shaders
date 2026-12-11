@@ -1,2 +1,2 @@
 #version 330 compatibility
-#include "/lib/vertex.glsl"
+#include "/lib/weather_vertex.glsl"

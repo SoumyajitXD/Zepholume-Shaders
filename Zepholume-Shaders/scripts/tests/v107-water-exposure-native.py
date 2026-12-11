@@ -57,18 +57,13 @@ try:
             mid = draw(tier, dim, exposure=.5, sky=(.6, .5, .4))
             opened = draw(tier, dim, exposure=1, sky=(.6, .5, .4))
             assert near(closed, (0, 0, 0))
-            if dim == 'Nether':
-                # No vanilla Nether skylight: even unexpected nonzero input
-                # must not introduce an ungrounded dimension-sky reflection.
-                assert near(mid, closed) and near(opened, closed)
-            else:
-                assert sum(opened) > 0
-                assert all(abs(m - o * .5) < 2e-6 for m, o in zip(mid, opened))
+            # Since V1.1.0-dev.1, both Nether and End compile out sky reflection work
+            # and return transmitted block-lit water directly regardless of skyExposure.
+            assert near(mid, closed) and near(opened, closed)
             lit = draw(tier, dim, exposure=0, colour=(.4, .25, .1), sky=(.6, .5, .4))
             assert sum(lit) > .05
-            if dim == 'Nether':
-                unexpected = draw(tier, dim, exposure=1, colour=(.4, .25, .1), sky=(.6, .5, .4))
-                assert near(lit, unexpected)
+            unexpected = draw(tier, dim, exposure=1, colour=(.4, .25, .1), sky=(.6, .5, .4))
+            assert near(lit, unexpected)
     print(json.dumps({'evidence_class':'NATIVE_SOURCE_LIBRARY_RGBA32F', 'driver':fixture.driver,
                       'draws':count, 'programs':len(fixture.programs), 'measurements':evidence, 'passed':True}))
 finally:

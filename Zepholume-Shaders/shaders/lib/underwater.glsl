@@ -12,14 +12,7 @@ vec3 zephUnderwater(vec3 colour, float distance, vec2 lightCoord) {
         : zephSaturate((d - fogStart) / fogRange);
     // Ease the loader-range boundaries without extra samples. The two
     // endpoints remain exact while slope changes no longer make visible bands.
-#if ZEPH_EFFECTIVE_PROFILE_TIER > 0
     loaderFog = loaderFog * loaderFog * (3.0 - 2.0 * loaderFog);
-#endif
-#if ZEPH_EFFECTIVE_PROFILE_TIER == 0
-    float attenuation = nearFade * 0.18;
-    vec3 transmitted = colour * (1.0 - attenuation);
-    vec3 ambient = fogColor * zephSaturate(lightCoord.y);
-#else
     // Rational attenuation avoids exponentials and stays finite for large d.
     float vision = zephSaturate(nightVision);
     // Night vision reduces both absorption and haze rather than only their
@@ -29,7 +22,7 @@ vec3 zephUnderwater(vec3 colour, float distance, vec2 lightCoord) {
 #if ZEPH_EFFECTIVE_PROFILE_TIER == 1
     vec3 transmitted = colour * (1.0 / (1.0 + optical * 0.35));
 #else
-    vec3 transmitted = colour / (vec3(1.0) + optical * vec3(0.70, 0.28, 0.19));
+    vec3 transmitted = colour / (vec3(1.0) + optical * vec3(0.66, 0.29, 0.21));
 #endif
     // Sky light is a local surface proxy, not water depth. Gate atmospheric
     // colour in caves; retain block-lit detail through transmitted colour.
@@ -44,15 +37,12 @@ vec3 zephUnderwater(vec3 colour, float distance, vec2 lightCoord) {
     float weather = zephSaturate(rainStrength);
 #endif
     float illumination = sky * mix(0.48, 0.88, daylight) * (1.0 - 0.18 * weather);
-    vec3 ambient = fogColor * vec3(0.88, 0.98, 1.0) * illumination;
+    vec3 ambient = fogColor * vec3(0.86, 1.0, 0.98) * illumination;
     ambient = mix(ambient, fogColor * illumination, vision * 0.45);
-#endif
     // Loader endpoint dominates at distance; the fade also bounds the
     // transition for fragments close to a water/air interface.
     float haze = nearFade * zephSaturate(loaderFog + (1.0 - loaderFog) * nearFade * 0.25);
-#if ZEPH_EFFECTIVE_PROFILE_TIER > 0
     haze *= 1.0 - 0.35 * vision;
-#endif
     return mix(transmitted, ambient, haze);
 }
 #endif

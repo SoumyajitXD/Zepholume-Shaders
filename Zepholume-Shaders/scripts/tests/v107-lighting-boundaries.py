@@ -27,6 +27,11 @@ class Fixture(mod.NativeFixture):
     def __init__(self, source, expression):
         super().__init__(common, source)
         self.expression = expression
+        self.draw_count = 0
+
+    def draw(self, case):
+        self.draw_count += 1
+        return super().draw(case)
 
     def program(self, quality, dimension):
         key = quality, dimension
@@ -82,7 +87,7 @@ controls = [row for row in mutated
             if row[0] > 0 and row[1] == "Overworld" and row[2:4] == (MIN_UV, MIN_UV)]
 assert all(max(abs(c - 0.4) for c in row[4]) > 0.01 for row in controls)
 
-fixture = Fixture(lighting, "vec3(zephSceneSkyWeight(fixtureView.xy))")
+fixture = Fixture(lighting, "vec3(zephSceneSkyWeightFromLevels(zephLightingLevels(fixtureView.xy)))")
 try:
     def weight(block, sky):
         return fixture.draw(dict(CASE, view=(block, sky, 0.)))[0]
@@ -108,13 +113,13 @@ try:
         for tier in range(4):
             dark = dict(CASE, colour=(0., 0., 0.), dimension=dim, tier=tier)
             assert max(fixture.draw(dark)) < 1e-6
-    night = dict(CASE, view=(MIN_UV, MAX_UV, 0.), sun=(0., -1., 0.))
-    low_lit = fixture.draw(dict(night, tier=1, moon=(0., -1., 0.)))
-    low_away = fixture.draw(dict(night, tier=1, moon=(0., 1., 0.)))
-    high_lit = fixture.draw(dict(night, tier=3, moon=(0., -1., 0.)))
-    high_away = fixture.draw(dict(night, tier=3, moon=(0., 1., 0.)))
+    night = dict(CASE, view=(MIN_UV, MAX_UV, 0.), sun=(0., -1., 0.), normal=(0., 1., 0.))
+    low_lit = fixture.draw(dict(night, tier=1, moon=(0., 1., 0.)))
+    low_away = fixture.draw(dict(night, tier=1, moon=(0., -1., 0.)))
+    high_lit = fixture.draw(dict(night, tier=3, moon=(0., 1., 0.)))
+    high_away = fixture.draw(dict(night, tier=3, moon=(0., -1., 0.)))
     assert low_lit == low_away
-    assert high_lit[1] > high_away[1] + 0.02
+    assert high_lit[1] > high_away[1] + 0.01
     for dim in ("Nether", "End"):
         torch = fixture.draw(dict(CASE, dimension=dim, view=(MAX_UV, MIN_UV, 0.)))
         mixed = fixture.draw(dict(CASE, dimension=dim, view=(MAX_UV, MAX_UV, 0.)))
@@ -122,22 +127,68 @@ try:
 finally:
     fixture.close()
 
-defines = "\n#define ZEPH_TERRAIN_PROGRAM\n#define ZEPH_EFFECTIVE_MATERIAL_QUALITY 1\nconst float fogEnd = 64.0;\n"
-fixture = Fixture(lighting + defines + materials,
-                  "zephMaterialResponse(fixtureColour, fixtureNormal, fixtureView.z, fixtureView.xy, fixtureExposure)")
+terrain = """
+#define ZEPH_TERRAIN_PROGRAM
+#define ZEPH_EFFECTIVE_MATERIAL_QUALITY 2
+""" + materials + lighting
+fixture = Fixture(terrain, "zephTerrainSolarLighting(fixtureColour, fixtureNormal, fixtureView.xy, "
+                  "rainStrength, fixtureExposure, vec3(0.0, fixtureView.z, 0.0))")
 try:
+    def overworld(case, material):
+        return fixture.draw(dict(case, exposure=material))
+
     exterior = dict(CASE, view=(MIN_UV, MAX_UV, 0.0))
-    leaf = fixture.draw(dict(exterior, exposure=1.))
-    stone = fixture.draw(dict(exterior, exposure=0.))
-    assert leaf[1] > stone[1] + 0.035
-    assert fixture.draw(dict(CASE, exposure=1.)) == fixture.draw(dict(CASE, exposure=0.))
-    assert max(fixture.draw(dict(exterior, colour=(0., 0., 0.), exposure=1.))) < 1e-6
-    for foliage in (0.0, 1.0):
-        for normal in ((0., -1., 0.), (0., 1., 0.), (0., 0., 0.)):
-            distant = fixture.draw(dict(exterior, view=(MIN_UV, MAX_UV, 64.0), exposure=foliage, normal=normal))
-            assert max(abs(channel - 0.4) for channel in distant) < 1e-6
+    leaf = overworld(exterior, 10103.)
+    unknown = overworld(exterior, -1.)
+    assert leaf[1] > unknown[1] + 0.035
+    assert overworld(CASE, 10103.) == overworld(CASE, -1.)
+    assert overworld(dict(exterior, colour=(0., 0., 0.)), 10103.) == (0., 0., 0.)
+    near = dict(exterior, view=(MIN_UV, MAX_UV, 16.0), normal=(0., 1., 0.))
+    far = dict(near, view=(MIN_UV, MAX_UV, 65.0))
+    assert overworld(near, 10109.)[1] > overworld(near, -1.)[1]
+    assert overworld(far, 10109.) == overworld(far, -1.)
+    overworld_material_draws = fixture.draw_count
+finally:
+    fixture.close()
+
+fixture = Fixture(terrain, "zephDimensionTerrainLighting(fixtureColour, fixtureNormal, "
+                  "fixtureView.xy, fixtureExposure)")
+try:
+    def dimension_material(dim, material, colour, **changes):
+        case = dict(CASE, dimension=dim, exposure=material, colour=colour)
+        case.update(changes)
+        return fixture.draw(case)
+
+    for dim, material in (("Nether", 10112.), ("End", 10113.)):
+        neutral = (0.4, 0.4, 0.4)
+        coords = (MAX_UV if dim == "Nether" else MIN_UV, MIN_UV, 0.)
+        for quality in (2, 3):
+            for identifier in (material, 10110., -1.):
+                assert dimension_material(dim, identifier, (0., 0., 0.), tier=quality) == (0., 0., 0.)
+            emissive = dimension_material(dim, 10110., neutral, tier=quality, view=coords)
+            assert max(abs(actual - expected) for actual, expected in zip(emissive, neutral)) < 1e-6
+            assert emissive == dimension_material(dim, 10110., neutral, tier=quality, normal=(0., 1., 0.))
+            assert dimension_material(dim, -1., neutral, tier=quality, view=coords, rain=1.) == (
+                dimension_material(dim, -1., neutral, tier=quality, view=coords, rain=0.))
+
+    hot = (0.76, 0.45, 0.09)
+    core = dimension_material("Nether", 10112., hot, tier=3)
+    assert abs(core[0] - hot[0]) < 1e-6
+    assert hot[1] < core[1] < 0.6
+    assert core == dimension_material("Nether", 10112., hot, tier=3, normal=(0., 1., 0.))
+    crust = (0.06, 0.04, 0.03)
+    assert dimension_material("Nether", 10112., crust, tier=3)[1] < crust[1]
+
+    stone = (0.42, 0.39, 0.26)
+    warm_stone = dimension_material("End", 10113., stone, tier=3)
+    ordinary = dimension_material("End", -1., stone, tier=3)
+    assert warm_stone[0] - ordinary[0] > warm_stone[2] - ordinary[2]
+    assert warm_stone[1] > ordinary[1]
+    dimension_material_draws = fixture.draw_count
 finally:
     fixture.close()
 
 print(json.dumps(dict(bounds_draws=len(rows), mutation_draws=len(mutated), cave_controls_rejected=len(controls),
-                      light_level_centres=16, material_draws=11, driver=driver, minecraft_runtime="NOT TESTED")))
+                      light_level_centres=16, overworld_material_draws=overworld_material_draws,
+                      dimension_material_draws=dimension_material_draws, driver=driver,
+                      minecraft_runtime="NOT TESTED")))

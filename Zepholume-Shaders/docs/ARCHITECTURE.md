@@ -4,7 +4,8 @@
 
 The pack has 14 GLSL 330 compatibility vertex/fragment program pairs at the shader root, with a full set of wrappers in each of `world0` (Overworld), `world-1` (Nether), and `world1` (End). Each fragment program writes only `gl_FragData[0]`. The pack has no shadow maps, SSR, SSAO, bloom, temporal history, volumetrics, ray tracing, extra rendering buffers, compute, geometry or tessellation stages, image load/store, or SSBOs.
 
-- Terrain, entities, blocks, hands, weather, and water use `vertex.glsl` and `fragment.glsl`.
+- Terrain, entities, blocks, hands, and water use `vertex.glsl` and `fragment.glsl`.
+- Falling rain and snow use `weather_vertex.glsl` and `weather.glsl`. The dedicated pair keeps lightmap sampling, standard alpha, and shared fog across profiles. Splash particles remain on the loader's particle route.
 - Sky and textured celestial geometry share dedicated sky libraries. Clouds use separate vertex and fragment libraries.
 - Dimension wrappers define the dimension and share the same implementations.
 
