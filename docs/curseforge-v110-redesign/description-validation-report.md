@@ -1,6 +1,6 @@
 # Description validation report
 
-Audit date: 2026-12-11. **Verdict: review draft; not yet cleared for publication.** CurseForge did not list final V1.1.0 when checked, and live CurseForge editor sanitization and public image delivery were not verified. Recheck availability and update the status notice before publishing after the final file appears. This report assesses the draft, not Minecraft runtime behavior.
+Audit date: 2026-12-11. **Verdict: review draft; not yet cleared for publication.** CurseForge did not list final V1.1.0 when checked, and live CurseForge editor sanitization and public image delivery were not verified. Recheck availability and update the status notice before publishing after the final file appears. This report assesses the draft, not Minecraft runtime behavior. Gate status updated after PR creation and deliverable export.
 
 ## Quality gates
 
@@ -18,8 +18,8 @@ Audit date: 2026-12-11. **Verdict: review draft; not yet cleared for publication
 | G10 | NOT VERIFIED | Text destinations were inspected through public web retrieval, except docs directory could not be independently opened by that route. All image paths matched repository originals and decoded in local preview, but direct public HTTP requests were not independently verified. |
 | G11 | PASS | Existing author/copyright/Apache attribution preserved. Existing root description contained no authorized affiliate banner. |
 | G12 | PASS | Markdown fallback provided. |
-| G13 | NOT VERIFIED | Work is scoped to description and support documentation; confirm the final branch diff when the PR is created. No shader source, archive, original branding or license edits are part of this draft. |
-| G14 | NOT VERIFIED | Requested files are prepared locally; verify successful export and any PR/patch after handoff. |
+| G13 | PASS | PR #9 changed-file list contains only the root description and three audit reports; no shader source, release archive, original branding or license files changed. |
+| G14 | PASS | All eight requested files were prepared and exported for review. |
 
 ## HTML, links and image checks
 
