@@ -47,6 +47,9 @@ flat varying float zephTranslucentMaterial;
 
 // These helpers reference the fog uniforms above, which GLSL 330 requires to
 // be declared before the function bodies are parsed.
+#if defined(ZEPH_DIM_END) && defined(ZEPH_TERRAIN_PROGRAM)
+flat varying vec4 zephEndTerrainFog;
+#endif
 #include "/lib/fog.glsl"
 #if ZEPH_EFFECTIVE_UNDERWATER_QUALITY > 0
 #include "/lib/underwater.glsl"
@@ -87,7 +90,17 @@ void main() {
     // never applied this texture, which made zero-light cave surfaces retain
     // nearly full albedo.  Apply it before display-to-working-space decoding
     // so the existing colour pipeline receives the game's lit colour.
-    source.rgb *= texture2D(lightmap, zephLightCoord).rgb;
+    vec3 irradiance = texture2D(lightmap, zephLightCoord).rgb;
+#if defined(ZEPH_DIM_END) && defined(ZEPH_TERRAIN_PROGRAM) && ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0
+    // Correct common red/blue excess in incident light, never the albedo.
+    // Restore the original sample continuously towards full block light.
+    if (zephTerrainMaterial == 10113.0) {
+        float excess = max(min(irradiance.r, irradiance.b) - irradiance.g, 0.0);
+        float ambient = 1.0 - zephLightingLevels(zephLightCoord).x;
+        irradiance += vec3(-0.42, 0.48, -0.42) * (ambient * excess);
+    }
+#endif
+    source.rgb *= irradiance;
 #endif
 #if !defined(ZEPH_HAND_PROGRAM) && !defined(ZEPH_NO_DIRECTIONAL_LIGHTING) && (ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY > 0 || ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0 || (defined(ZEPH_WATER_PROGRAM) && ZEPH_EFFECTIVE_WATER_TIER > 0 && ZEPH_EFFECTIVE_WATER_QUALITY > 0))
     // Do not normalize a normal on profiles/programs that have no consumer.

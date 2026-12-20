@@ -1,0 +1,9 @@
+# End atmosphere and boss fog
+
+Dev.2 used a constant basic sky palette even where the world-fog path may omit the textured cube. At the observed clear RGB the old formula predicts approximately 20/15/32, matching the visible step. Installed Iris 1.11.4 HorizonRenderer bytecode shows a fan from y = −16 to vertices at +16. See [submission analysis](../v111-dev2/END_RENDERING_ANALYSIS.md) for the previously traced boss flag. This is a strong causal model, with no captured frame graph.
+
+The basic shader interpolates object height and blends to fogColor over 0–14 blocks, with zero slope at both ends. It preserves the shared terrain anchor at zero. This targets the fan rim without sampling a depth buffer or drawing a new pass. The cube retains alpha, stage guards, world direction, dither and bounded detail. Its upper gradient falls faster into indigo. Elevated horizon luminance separates silhouettes without changing the entity and eye passes. A missing sky draw cannot be shaded. Other mesh heights or differences between clear and fogColor require runtime review.
+
+For tagged End stone with materials enabled, excess = max(min(R,B) − G, 0) on the sampled irradiance. Subtracting 0.42 times excess from R and B and adding 0.48 to G leaves 10% of that shared excess at zero block light. Correction fades linearly to zero at full block light. Neutral light and black stay unchanged before the smaller stone grade. Texture, emissive, portal, dragon ray and generic entity paths remain independent. No kill-state inference or time history is involved.
+
+Across five profiles the synthetic upper edge matches clear within 0.0001, peak center terrain mismatch is 0.000384 and rotated fan probes agree. A synthetic 0.85/0.40/0.76 light changes output from 0.552/0.258/0.492 to 0.446/0.367/0.396. The 46-step sweep tests recovery with varying input. These fixtures cannot establish which transient actually occurred.

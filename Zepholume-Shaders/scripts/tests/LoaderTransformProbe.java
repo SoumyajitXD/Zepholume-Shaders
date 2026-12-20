@@ -57,9 +57,16 @@ class LoaderTransformProbe {
             Method patch;
             if (useTerrainPatcher) {
                 patch = terrain;
-                parameters = modern
-                        ? new Object[] {program, vertexSource, null, null, null, fragmentSource, alpha, textures}
-                        : new Object[] {program, vertexSource, null, null, null, fragmentSource, alpha, attributes, textures};
+                if (!modern) {
+                    parameters = new Object[] {program, vertexSource, null, null, null,
+                                               fragmentSource, alpha, attributes, textures};
+                } else if (terrain.getParameterCount() == 9) {
+                    parameters = new Object[] {program, vertexSource, null, null, null,
+                                               fragmentSource, alpha, textures, false};
+                } else {
+                    parameters = new Object[] {program, vertexSource, null, null, null,
+                                               fragmentSource, alpha, textures};
+                }
             } else {
                 patch = vanilla;
                 parameters = modern

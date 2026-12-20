@@ -42,7 +42,7 @@ vec3 zephWeatherResponse(vec3 linearColour) {
 #else
     const float weatherBlend = 0.34;
 #endif
-    vec3 stormTint = neutral * vec3(0.84, 0.90, 0.97);
+    vec3 stormTint = neutral * vec3(0.91, 0.94, 0.96);
     // Preserve bright snow/rain highlight readability against overcast fog.
     stormTint *= 1.0 + 0.08 * storm * zephSaturate((neutral.r - 0.35) * 1.6666667);
     return mix(linearColour, stormTint, storm * weatherBlend);

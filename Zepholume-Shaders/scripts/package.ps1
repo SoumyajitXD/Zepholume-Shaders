@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*\.zip$')]
-    [string]$OutputName = 'Zepholume-Shaders-1.1.0.zip',
+    [string]$OutputName = 'Zepholume-Shaders-1.1.1.zip',
     [string]$OutputDirectory,
     [switch]$RequireCleanSource
 )
@@ -135,7 +135,7 @@ try {
         } finally { $archive.Dispose() }
     } finally { $archiveStream.Dispose() }
 
-    & (Join-Path $PSScriptRoot 'validate.ps1') -Package $stagingZip
+    & (Join-Path $PSScriptRoot 'validate.ps1') -Mode Zip -Package $stagingZip -ReferenceSource $root
     if (-not $?) { throw 'Created ZIP did not pass package validation.' }
     $currentRevision = & $git -C $gitRoot rev-parse HEAD
     if ($LASTEXITCODE -ne 0 -or $revision -cne $currentRevision) {

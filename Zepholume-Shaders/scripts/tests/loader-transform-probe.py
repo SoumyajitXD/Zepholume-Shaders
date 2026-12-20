@@ -57,7 +57,7 @@ def classpath(minecraft_root, version, lane, loader, target):
                 deps.append(dependency)
     if lane == "Forge1.20.1":
         deps.append(next((lib / "net/minecraft/client").glob("1.20.1*/*-srg.jar")))
-        deps.append(jar_for(version, "embeddium"))
+        deps.extend(sorted((version / "mods").glob("embeddium*.jar")))
     else:
         remapped = list((version / ".fabric/remappedJars").glob("*/client-intermediary.jar"))
         deps.append(remapped[0] if remapped else version / (lane + ".jar"))
@@ -77,7 +77,13 @@ def run(lane, args, index):
     if args.entities_only:
         programs = ["gbuffers_entities"]
     requests = []
-    for profile in PROFILES:
+    profiles = (*PROFILES, *sorted({profile for profile, _, _, _ in index} - set(PROFILES)))
+    phases = ("NONE", "SKY", "SUNSET", "CUSTOM_SKY", "SUN", "MOON", "STARS", "VOID")
+    macro_defines = [f"#define MC_RENDER_STAGE_{name} {ordinal}" for ordinal, name in enumerate(phases)]
+    if lane in ("Fabric26.1.2", "Fabric1.21.11"):
+        mc_version = "260102" if lane == "Fabric26.1.2" else "12111"
+        macro_defines += ["#define IS_IRIS", f"#define MC_VERSION {mc_version}"]
+    for profile in profiles:
         for dimension in DIMS:
             for program in programs:
                 for overlay in ((True, False) if program == "gbuffers_entities" else (False,)):
@@ -91,30 +97,50 @@ def run(lane, args, index):
                         source = path.read_bytes()
                         if digest(source) != info["ContentHash"].lower():
                             raise RuntimeError("Corpus content hash mismatch: " + info["Artifact"])
-                        (target / f"{id}.{stage}").write_bytes(source)
+                        input_path = target / f"{id}-before-cpp.{stage}"
+                        content = source.decode().splitlines()
+                        shader_body = [line for line in content[1:] if not line.startswith(("#define MC_RENDER_STAGE_", "#define IS_IRIS", "#define MC_VERSION "))]
+                        input_path.write_text("\n".join([content[0], *macro_defines, *shader_body])+"\n")
+                        if not args.wsl:
+                            preprocessed = subprocess.run([str(args.validator), "-E", "-S",
+                                "vert" if stage == "vsh" else "frag", str(input_path)],
+                                check=True, capture_output=True).stdout
+                            (target / f"{id}.{stage}").write_bytes(preprocessed)
                         variants.append(info["ContentHash"])
                     requests.append(f"{id}\t{program}\t{overlay}")
                     report["rows"].append(dict(id=id, profile=profile, dimension=dimension, program=program,
                                                fixture_overlay_input=overlay, source_sha256=variants,
                                                transform="terrain" if program in ("gbuffers_terrain", "gbuffers_water") else "vanilla"))
     (target / "cases.tsv").write_text("\n".join(requests) + "\n")
+    def batch(mode):
+        # WSL inherits the mounted Windows working directory.
+        helper = Path(__file__).with_name("prism-wsl.py")
+        shutil.copyfile(helper, target / helper.name)
+        subprocess.run(["wsl.exe", "-d", args.wsl, "--", "python3", helper.name, mode],
+                       cwd=target, check=True)
+
+    if args.wsl:
+        batch("preprocess")
     deps = classpath(args.minecraft_root, version, lane, loader, target)
     cmd = [str(args.java), "-Xmx320m", "-cp", deps, str(JAVA_PROBE), str(target)]
     process = subprocess.run(cmd, cwd=target, capture_output=True, text=True, timeout=120)
     if process.returncode:
         print(lane, process.stdout[-500:], process.stderr[-3000:])
         return False
+    if args.wsl:
+        batch("link")
     pairs = set()
     for row in report["rows"]:
         names = [target / (row["id"] + "." + stage) for stage in ("vert", "frag")]
         outputs = [path.read_bytes() for path in names]
         key = tuple(map(digest, outputs))
         if key not in pairs:
-            status = subprocess.run([str(args.validator), "-l", *map(str, names)],
-                                    cwd=target, capture_output=True, text=True, timeout=15)
-            if status.returncode or "WARNING:" in (status.stdout + status.stderr).upper():
-                print(lane, row["id"], status.stdout, status.stderr)
-                return False
+            if not args.wsl:
+                status = subprocess.run([str(args.validator), "-l", *map(str, names)],
+                                        cwd=target, capture_output=True, text=True, timeout=15)
+                if status.returncode or "WARNING:" in (status.stdout + status.stderr).upper():
+                    print(lane, row["id"], status.stdout, status.stderr)
+                    return False
             pairs.add(key)
         if row["program"] == "gbuffers_entities":
             overlay = row["fixture_overlay_input"]
@@ -124,6 +150,7 @@ def run(lane, args, index):
                 return False
             row["overlay_output"] = "transformed varying" if overlay else "legacy uniform"
         row["output_sha256"] = key
+    report["render_stage_macros"] = macro_defines
     report["logical_transform_count"] = len(report["rows"])
     report["glslang_linked_unique_pairs"] = len(pairs)
     (target / "report.json").write_text(json.dumps(report, indent=2) + "\n")
@@ -135,7 +162,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minecraft-root", type=Path, required=True, help="Existing Minecraft root containing versions and libraries")
     parser.add_argument("--corpus", type=Path, required=True, help="Existing generated standalone GLSL corpus")
-    parser.add_argument("--validator", type=Path, required=True, help="Absolute path to glslangValidator.exe")
+    backend = parser.add_mutually_exclusive_group(required=True)
+    backend.add_argument("--wsl", help="Distribution with glslangValidator on PATH")
+    backend.add_argument("--validator", type=Path, help="Absolute path to glslangValidator.exe")
     parser.add_argument("--java", type=Path, help="Absolute path to JDK java.exe; defaults to java on PATH")
     parser.add_argument("--output", type=Path, required=True, help="Fresh output directory under an existing parent")
     parser.add_argument("--lane", choices=LANES, help="One installed runtime lane; defaults to all four")
@@ -148,24 +177,27 @@ def main():
         parser.error("Java executable unavailable on PATH, pass --java")
     args.java = Path(java)
     for path in (args.minecraft_root, args.corpus, args.validator, args.java, args.output):
-        if not path.is_absolute():
+        if path is not None and not path.is_absolute():
             parser.error(f"expected an absolute path: {path}")
     args.minecraft_root = args.minecraft_root.resolve(strict=True)
     args.corpus = args.corpus.resolve(strict=True)
-    args.validator = args.validator.resolve(strict=True)
+    if args.validator:
+        args.validator = args.validator.resolve(strict=True)
     args.java = args.java.resolve(strict=True)
     args.output = args.output.resolve()
     if args.output.is_relative_to(args.minecraft_root) or args.output.is_relative_to(args.corpus):
         parser.error("output must be outside Minecraft and the input corpus")
-    if not (args.validator.is_file() and args.java.is_file()):
+    if not ((args.wsl or args.validator.is_file()) and args.java.is_file()):
         parser.error("--validator and --java must refer to files")
     raw = json.loads((args.corpus / "index.json").read_text(encoding="utf-8-sig"))
-    index = {(r["Profile"], r["Dimension"], r["Program"], r["Stage"]): r for r in raw
-             if r["LoaderModel"] == "Iris render-stage model" and r["GpuIdentity"] == "Intel"}
-    if any(not re.fullmatch(r"[A-Za-z0-9_]+", program) for _, _, program, _ in index):
+    def lane_index(lane):
+        macro_model = "Conservative Oculus model" if lane == "Forge1.20.1" else "Iris render-stage model"
+        return {(r["Profile"], r["Dimension"], r["Program"], r["Stage"]): r for r in raw
+             if r["LoaderModel"] == macro_model and r["GpuIdentity"] == "Intel"}
+    if any(not re.fullmatch(r"[A-Za-z0-9_]+", row["Program"]) for row in raw):
         parser.error("invalid shader program name in corpus index")
     args.output.mkdir()
-    results = [run(lane, args, index) for lane in ((args.lane,) if args.lane else LANES)]
+    results = [run(lane, args, lane_index(lane)) for lane in ((args.lane,) if args.lane else LANES)]
     return not all(results)
 
 

@@ -15,14 +15,60 @@ uniform float rainStrength;
 uniform int isEyeInWater;
 uniform int renderStage;
 #include "/lib/atmosphere.glsl"
-#if defined(ZEPH_DIM_END) && defined(ZEPH_SKY_TEXTURED)
+#ifdef ZEPH_DIM_END
 #include "/lib/dimension_atmosphere.glsl"
+flat varying vec4 zephEndSkyFog;
+#ifndef ZEPH_SKY_TEXTURED
+varying float zephHorizonHeight;
+#endif
+#if defined(ZEPH_SKY_TEXTURED) && ZEPH_EFFECTIVE_PROFILE_TIER > 0
+varying vec3 zephEndSkyRay;
+#endif
+
+vec3 zephEndSkyColour(vec3 source) {
+#ifndef ZEPH_SKY_TEXTURED
+    // Boss fog can omit the textured cube. Meet the loader clear colour
+    // before the fan rim at +16, keeping the shared fog anchor at y = 0.
+    return mix(zephEndSkyFog.rgb, fogColor, smoothstep(0.0, 14.0, zephHorizonHeight));
+#elif ZEPH_EFFECTIVE_PROFILE_TIER == 0
+    return zephEndSkyFog.rgb;
+#else
+    vec3 ray = zephSafeNormalize(zephEndSkyRay);
+#if ZEPH_EFFECTIVE_PROFILE_TIER >= 3 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+    float elevation = ray.y;
+#else
+    float elevation = dot(ray, zephWorldUpView());
+#endif
+    vec3 sky = zephEndFogColour(zephEndSkyFog, elevation);
+    float visibility = zephEndSkyFog.a;
+
 #if ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
-varying vec3 zephEndSkyViewPosition;
+    float upperSky = smoothstep(0.07, 0.74, elevation);
+    float glow = upperSky * (1.0 - 0.50 * upperSky);
+    sky += visibility * glow * vec3(0.018, 0.019, 0.060);
 #if ZEPH_EFFECTIVE_PROFILE_TIER >= 3
-uniform mat4 gbufferModelViewInverse;
+    // A broad world-space violet lobe, with no periodic wave or trig.
+    float violet = max(dot(ray, vec3(0.577, 0.650, 0.494)), 0.0);
+    sky += visibility * upperSky * violet * violet * vec3(0.021, 0.012, 0.043);
+#endif
+#if ZEPH_EFFECTIVE_PROFILE_TIER >= 4
+    float indigo = max(dot(ray, vec3(-0.490, 0.620, 0.613)), 0.0);
+    sky += visibility * upperSky * indigo * indigo * vec3(0.009, 0.022, 0.035);
 #endif
 #endif
+
+    // Keep one vanilla sample for alpha and bounded luminance detail.
+    float textureWeight = 0.012 * smoothstep(0.0, 0.55, abs(elevation));
+    sky += visibility * dot(zephSaturate(source), zephLumaWeights) *
+           textureWeight * vec3(0.80, 0.75, 1.0);
+
+    // Static interleaved gradient dither spans one 8-bit step. Amplitude
+    // falls with visibility so a black fog input remains black.
+    float threshold = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    sky += visibility * ((threshold - 0.5) / 255.0);
+    return sky;
+#endif
+}
 #endif
 
 varying vec2 zephSkyTexCoord;
@@ -70,13 +116,13 @@ vec3 zephSkyDome(vec3 source, vec3 ray, vec3 worldUp, float elevation, float sun
     // At full overcast the cloud deck diffuses the direct disc halo.
     float sunLight = zephSolarIllumination(sunElevation, storm) * clear;
     float solarShoulder = smoothstep(0.62, 1.0, sunDot);
-    float solarCore = smoothstep(0.94, 0.999, sunDot);
+    float solarCore = smoothstep(0.95, 1.0, sunDot);
     // Transcendental-free rational Mie-inspired forward scatter aureole.
     float oneMinusCos = max(1.0 - sunDot, 0.0);
     float mieAureole = (0.14 / (0.14 + oneMinusCos * oneMinusCos)) * airPath * 0.19;
     vec3 sunlight = mix(vec3(1.0, 0.40, 0.13), vec3(0.91, 0.82, 0.61), smoothstep(0.0, 0.46, sunElevation));
     vec3 glow = sunlight * (solarShoulder * (0.12 * sunLight + 0.13 * twilight) +
-                            solarCore * solarCore * (0.38 * sunLight + 0.18 * twilight) +
+                            solarCore * solarCore * (0.31 * sunLight + 0.18 * twilight) +
                             mieAureole * (sunLight * 0.45 + twilight * 0.65));
 
     if (daylight < 1.0 && clear > 0.0) {
@@ -85,7 +131,7 @@ vec3 zephSkyDome(vec3 source, vec3 ray, vec3 worldUp, float elevation, float sun
         float moonDot = dot(ray, moonDir);
         float moonCore = smoothstep(0.91, 0.998, moonDot);
         float moonWide = smoothstep(0.56, 0.97, moonDot);
-        glow += vec3(0.12, 0.24, 0.43) * (moonLight * clear * (0.19 * moonCore * moonCore + 0.062 * moonWide));
+        glow += vec3(0.12, 0.24, 0.43) * (moonLight * clear * (0.16 * moonCore * moonCore + 0.050 * moonWide));
 #if ZEPH_EFFECTIVE_PROFILE_TIER >= 3
         float lunarPath = airPath * smoothstep(0.0, 0.20, altitude);
         dome += vec3(0.035, 0.064, 0.13) * (moonLight * clear * smoothstep(0.15, 0.86, moonDot) * lunarPath);
@@ -103,6 +149,11 @@ void main() {
     vec4 source = texture2D(texture, zephSkyTexCoord) * zephSkyVertexColour;
 #else
     vec4 source = zephSkyVertexColour;
+#endif
+#if defined(ZEPH_DIM_END) && defined(ZEPH_SKY_TEXTURED)
+    // Match native textured sky masking. Partial alpha still uses the draw's
+    // blend state: source-over for the cube, additive for the flash.
+    if (source.a <= 0.0) discard;
 #endif
     vec3 result = source.rgb;
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END) && ZEPH_EFFECTIVE_PROFILE_TIER > 0
@@ -141,18 +192,8 @@ void main() {
         }
 #endif
     }
-#elif defined(ZEPH_DIM_END) && defined(ZEPH_SKY_TEXTURED)
-    if (isEyeInWater == 0) {
-        float elevation = 0.0;
-        vec3 worldDir = vec3(0.0, 1.0, 0.0);
-#if ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
-        elevation = zephWorldElevation(zephEndSkyViewPosition);
-#if ZEPH_EFFECTIVE_PROFILE_TIER >= 3
-        worldDir = zephSafeNormalize(mat3(gbufferModelViewInverse) * zephSafeNormalize(zephEndSkyViewPosition));
-#endif
-#endif
-        result = zephEndSkyColour(source.rgb, fogColor, elevation, worldDir);
-    }
+#elif defined(ZEPH_DIM_END)
+    if (zephEndSkyFog.a >= 0.0) result = zephEndSkyColour(source.rgb);
 #endif
     gl_FragData[0] = vec4(zephSaturate(result), clamp(source.a, 0.0, 1.0));
 }

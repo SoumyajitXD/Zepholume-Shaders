@@ -49,7 +49,7 @@ def load_variants(root, source_root):
 
 
 class WGL:
-    def __init__(self):
+    def __init__(self, requested_compatibility=None):
         if sys.platform != "win32":
             raise RuntimeError("WGL harness requires Windows")
         self.user = C.WinDLL("user32", use_last_error=True)
@@ -108,7 +108,28 @@ class WGL:
         self.context = self.gl.wglCreateContext(self.hdc)
         if not self.context or not self.gl.wglMakeCurrent(self.hdc, self.context):
             raise OSError(C.get_last_error(), "Could not activate WGL context")
+        self.requested_compatibility = requested_compatibility
+        if requested_compatibility is not None:
+            try:
+                self._request_compatibility(*requested_compatibility)
+            except Exception:
+                self.close()
+                raise
         self._bind_functions()
+
+    def _request_compatibility(self, major, minor):
+        create_context = self.bind("wglCreateContextAttribsARB", C.c_void_p,
+                                   C.c_void_p, C.c_void_p, C.POINTER(C.c_int))
+        attributes = (C.c_int * 7)(0x2091, major, 0x2092, minor, 0x9126, 0x2, 0)
+        requested = create_context(self.hdc, None, attributes)
+        if not requested:
+            raise OSError(C.get_last_error(), "WGL rejected the requested compatibility context")
+        if not self.gl.wglMakeCurrent(self.hdc, requested):
+            self.gl.wglDeleteContext(requested)
+            raise OSError(C.get_last_error(), "Could not activate the requested WGL context")
+        self.gl.wglDeleteContext(self.context)
+        self.context = requested
+
 
     def bind(self, name, restype, *argtypes):
         address = self.gl.wglGetProcAddress(name.encode("ascii"))
@@ -142,6 +163,7 @@ class WGL:
         mask = C.c_int()
         self.gl.glGetIntegerv(0x9126, C.byref(mask))  # GL_CONTEXT_PROFILE_MASK
         values["profile_mask"] = mask.value
+        values["requested_compatibility"] = self.requested_compatibility
         return values
 
     def log(self, obj, shader):
@@ -197,9 +219,10 @@ def main():
     parser.add_argument("--source-root", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--require-vendor", default="Intel")
+    parser.add_argument("--request-33", action="store_true", help="Request OpenGL 3.3 compatibility through WGL")
     args = parser.parse_args()
     index, files = load_variants(args.variant_root, args.source_root)
-    context = WGL()
+    context = WGL((3, 3) if args.request_33 else None)
     try:
         driver = context.strings()
         print(json.dumps(driver, indent=2))

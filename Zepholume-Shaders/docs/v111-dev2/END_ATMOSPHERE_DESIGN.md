@@ -1,0 +1,7 @@
+# End atmosphere design
+
+The textured End cube uses frame-constant fog colour, a signed world-elevation gradient from perspective-correct interpolated sky position, up to one sampled texture for alpha, bounded luminance detail on Low through Ultra and a stable one-code RGB dither on those same profiles. High and Ultra keep the directional violet/indigo lobes inherited from `66ccba0`. The fragment normalizes once after interpolating the unnormalized ray. Normalizing the vertices would change the direction on large or uneven polygons.
+
+Potato and basic sky use the horizon palette across the draw. This removes the candidate's altitude gradient, glow and dither on basic geometry, and removes texture RGB contrast from Potato. The textured End cube still offers the full gradients on Low through Ultra. At the terrain fog endpoint the shared palette converges at the horizon. End terrain packs the uniform-only fog base into a flat varying; distance, camera-medium checks, elevation and lightmap-based lighting still run on the same paths.
+
+The vertex stage evaluates the frame-constant medium and stage guards. A negative visibility value instructs the fragment to use the original RGB. Named sun, moon and star stages retain their source colour. Unknown stages can enter the same existing End path, including CUSTOM_SKY, which can carry the vanilla cube. The End only changes under `ZEPH_DIM_END`. The colour-only architecture and draw order are preserved.

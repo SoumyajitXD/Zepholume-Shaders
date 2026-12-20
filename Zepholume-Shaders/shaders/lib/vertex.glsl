@@ -3,6 +3,11 @@
 #include "/lib/profile.glsl"
 #include "/lib/common.glsl"
 #include "/lib/water.glsl"
+#if defined(ZEPH_DIM_END) && defined(ZEPH_TERRAIN_PROGRAM)
+#include "/lib/dimension_atmosphere.glsl"
+uniform vec3 fogColor;
+flat varying vec4 zephEndTerrainFog;
+#endif
 #if defined(ZEPH_TERRAIN_PROGRAM) && ZEPH_EFFECTIVE_PROFILE_TIER > 0 && ZEPH_WIND_STRENGTH > 0 && !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
 #define ZEPH_VEGETATION_WIND
 #endif
@@ -96,6 +101,9 @@ varying vec3 zephNormalView;
 #endif
 varying vec3 zephViewDirection;
 void main() {
+#if defined(ZEPH_DIM_END) && defined(ZEPH_TERRAIN_PROGRAM)
+    zephEndTerrainFog = zephEndFogBase(fogColor);
+#endif
     vec4 position = gl_Vertex;
     vec4 viewPosition = gl_ModelViewMatrix * position;
 #ifdef ZEPH_WATER_PROGRAM

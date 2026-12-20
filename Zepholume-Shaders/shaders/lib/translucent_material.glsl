@@ -27,6 +27,18 @@ vec3 zephTranslucentResponse(vec3 colour, vec3 normal, vec3 viewDirection, float
     // This stays proportional to lighting and leaves alpha untouched.
     vec3 iceBody = colour * vec3(0.96, 1.0, 1.04);
     vec3 iceEdge = mix(colour, vec3(luminance), 0.35) * vec3(0.93, 1.00, 1.09);
+#if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
+    // Surface lightmap coordinates gate the adjustment; camera immersion is
+    // only a camera-medium guard, not a submerged-block detector.
+    vec2 levels = zephLightingLevels(zephLightCoord);
+    float weight = (1.0 - zephDaylightFromSun())
+        * smoothstep(0.65, 0.90, levels.y) * (1.0 - smoothstep(0.0, 0.60, levels.x));
+    if (isEyeInWater == 0 && weight > 0.0) {
+        iceBody = colour * mix(vec3(0.96, 1.0, 1.04), vec3(1.0), 0.92 * weight);
+        iceEdge = mix(colour, vec3(luminance), 0.35)
+            * mix(vec3(0.93, 1.00, 1.09), vec3(1.0), 0.92 * weight);
+    }
+#endif
     return mix(iceBody, iceEdge, 0.30 * grazing) * (1.0 + 0.08 * grazing);
 }
 #endif

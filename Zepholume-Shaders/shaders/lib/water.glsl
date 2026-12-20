@@ -152,7 +152,7 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
 #endif
 
     // Bounded fourth-power Fresnel-inspired approximation. Conventional
-    // Fresnel-Schlick uses a fifth power; the 0.025 face-on response and
+    // Fresnel-Schlick uses a fifth power; the 0.020 face-on response and
     // capped grazing strength are artistic, not physically accurate.
     float NdotV = clamp(signedNdotV, 0.0, 1.0);
     // Reflection is two-sided: a viewer below a surface sees the same
@@ -169,7 +169,7 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
 #if ZEPH_EFFECTIVE_WATER_TIER >= 2
     // Let the reflected sky drive the angular colour cue. Keep the change
     // continuous at zero exposure and preserve the transmitted light there.
-    transmission *= mix(vec3(1.0), vec3(0.91, 0.98, 1.02), fresnel * skyExposure * 0.35);
+    transmission *= mix(vec3(1.0), vec3(0.80, 0.96, 1.01), fresnel * skyExposure * 0.35);
 #endif
 
     // The loader sky is the common colour anchor; avoid a strong fixed blue
@@ -181,7 +181,7 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
     // transition legible while preserving transparency through the surface.
     // Skylight is a local exposure proxy, not a visibility test. Gate the
     // dimension sky before replacing transmitted colour.
-    float reflectance = mix(0.024, 0.55, fresnel) * (1.0 - storm * 0.28);
+    float reflectance = mix(0.020, 0.61, fresnel) * (1.0 - storm * 0.36);
     reflectance *= skyExposure;
 #if defined(ZEPH_WATER_REFLECTION) && ZEPH_WATER_REFLECTION == 2
     reflectance *= 1.25;
@@ -205,10 +205,10 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
 #endif
     // skyColor describes the upper sky. Attenuate the indirect reflection
     // across twilight, independently of direct moon light and block light.
-    reflectedSky *= mix(0.48, 1.0, daylight);
+    reflectedSky *= mix(0.42, 1.0, daylight);
     if (storm > 0.0) {
         float luminance = dot(reflectedSky, zephLumaWeights);
-        reflectedSky = mix(reflectedSky, luminance * vec3(0.81, 0.89, 0.97), storm * 0.68);
+        reflectedSky = mix(reflectedSky, luminance * vec3(0.81, 0.89, 0.97), storm * 0.76);
     }
 #if ZEPH_EFFECTIVE_WATER_TIER >= 2
     // Open water otherwise keeps a strong biome-blue wash after dark. Tame

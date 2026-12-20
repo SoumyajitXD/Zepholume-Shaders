@@ -37,10 +37,14 @@ vec3 zephFogColour(vec3 viewDir) {
     if (isEyeInWater == 1) return zephUnderwaterFogColour();
 #endif
     float elevation = 0.0;
-#if ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+#if (defined(ZEPH_DIM_END) && ZEPH_EFFECTIVE_PROFILE_TIER > 0) || (ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0)
     elevation = zephWorldElevation(viewDir);
 #endif
+#if defined(ZEPH_DIM_END) && defined(ZEPH_TERRAIN_PROGRAM)
+    return zephEndFogColour(zephEndTerrainFog, elevation);
+#else
     return zephDimensionFogColour(fogColor, elevation);
+#endif
 #elif ZEPH_EFFECTIVE_PROFILE_TIER == 0
     return fogColor;
 #else

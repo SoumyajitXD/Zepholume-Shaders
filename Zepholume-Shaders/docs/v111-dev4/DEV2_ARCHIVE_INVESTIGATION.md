@@ -1,0 +1,7 @@
+# Dev.2 archive rejection
+
+Iris rejected the selected Dev.2 ZIP at 11:48:25 before Dev.3 was loaded at 11:49:06. The bytecode first checks for the lowercase .zip suffix, opens the archive through the Java NIO ZIP filesystem provider, and looks for a directory named shaders. This step precedes shader compilation. Three preserved Dev.2 build/export copies match the qualified hash `EC2F566A82100080471B3BE8EF97F0391FF662E142969A0BDFB2124AEBBF3ADA`. The qualified ZIP has 73,961 bytes and 141 entries. No rejected installed copy was found in the accessible version-specific shaderpack paths, including the tested Fabric instance. The integrity of the file that triggered the error cannot be determined.
+
+The qualified ZIP has a discoverable root, matching local and central header names and compression fields, correct CRCs, no duplicate or case-colliding entries, safe separators, matching metadata and resolved includes. Java 25 ZipFS discovery and ZipFile enumeration/inflation/CRC reproduce the acceptance prerequisites on the preserved copy. Local corruption, a different archive under the expected name, or an access error remain possible.
+
+The existing .NET extraction verified lengths and optional content hashes, leaving a central-directory CRC-only mutation undetected. ZIP validation now computes CRC-32 over the streamed payload. A mutation fixture changes the recorded CRC while preserving every uncompressed byte and verifies rejection in source-bound ZIP mode. This is a verified packaging gap and the record does not establish it as the historical failure.

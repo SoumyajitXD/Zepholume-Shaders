@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param()
 
 $ErrorActionPreference = 'Stop'
@@ -125,7 +125,7 @@ try {
     Invoke-Invalid 'missing-profile-control' { param($root) $p=Join-Path $root 'shaders/shaders.properties'; (Get-Content -LiteralPath $p -Raw).Replace('screen = <profile> <empty>', 'screen = <empty> <empty>') | Set-Content -LiteralPath $p -Encoding utf8NoBOM }
     Invoke-Invalid 'additional-colour-target' { param($root) Add-Content -LiteralPath (Join-Path $root 'shaders/gbuffers_basic.fsh') -Value "`ngl_FragData[1] = vec4(0.0);" }
     Invoke-Invalid 'destroyed-output-alpha' { param($root) $p=Join-Path $root 'shaders/lib/fragment.glsl'; (Get-Content -LiteralPath $p -Raw).Replace('clamp(source.a, 0.0, 1.0)', '1.0') | Set-Content -LiteralPath $p -Encoding utf8NoBOM }
-    Invoke-Invalid 'missing-lightmap-irradiance' { param($root) $p=Join-Path $root 'shaders/lib/fragment.glsl'; (Get-Content -LiteralPath $p -Raw).Replace('source.rgb *= texture2D(lightmap, zephLightCoord).rgb;', '// lightmap application removed') | Set-Content -LiteralPath $p -Encoding utf8NoBOM }
+    Invoke-Invalid 'missing-lightmap-irradiance' { param($root) $p=Join-Path $root 'shaders/lib/fragment.glsl'; (Get-Content -LiteralPath $p -Raw).Replace('source.rgb *= irradiance;', '// lightmap application removed') | Set-Content -LiteralPath $p -Encoding utf8NoBOM }
     Invoke-Invalid 'unlit-lightmap-routing' { param($root) $p=Join-Path $root 'shaders/gbuffers_textured.fsh'; (Get-Content -LiteralPath $p -Raw).Replace('#include "/lib/fragment.glsl"', "#define ZEPH_LIGHTMAP_LIT_PROGRAM`n#include `"/lib/fragment.glsl`"") | Set-Content -LiteralPath $p -Encoding utf8NoBOM }
     Invoke-Invalid 'missing-weather-lightmap' { param($root) Set-FixtureReplacement (Join-Path $root 'shaders/lib/weather.glsl') 'source.rgb *= lm;' '// lightmap removed' }
     Invoke-Invalid 'destroyed-weather-alpha' { param($root) Set-FixtureReplacement (Join-Path $root 'shaders/lib/weather.glsl') 'clamp(source.a, 0.0, 1.0)' '1.0' }
@@ -145,12 +145,12 @@ try {
     Invoke-Invalid 'corrupted-dimension-wrapper' { param($root) Add-Content -LiteralPath (Join-Path $root 'shaders/world-1/gbuffers_basic.vsh') -Value "`n// fixture wrapper drift" }
     Invoke-Invalid 'non-water-material-mapping' { param($root) $p=Join-Path $root 'shaders/block.properties'; (Get-Content -LiteralPath $p -Raw).Replace('block.10001=minecraft:water', 'block.10001=minecraft:water minecraft:glass') | Set-Content -LiteralPath $p -Encoding utf8NoBOM }
     Invoke-Invalid 'non-flat-water-classification' { param($root) foreach ($file in @('vertex.glsl','fragment.glsl')) { $p=Join-Path $root "shaders/lib/$file"; (Get-Content -LiteralPath $p -Raw).Replace('flat varying float zephIsWater;', 'varying float zephIsWater;') | Set-Content -LiteralPath $p -Encoding utf8NoBOM } }
-    Invoke-Invalid 'stale-release-metadata' { param($root) Set-FixtureReplacement (Join-Path $root 'README.md') '**Zepholume Shaders V1.1.0' '0.2.0-dev **Zepholume Shaders V1.1.0' }
-    Invoke-Invalid 'release-identification' { param($root) Set-FixtureReplacement (Join-Path $root 'shaders/shaders.properties') '# Zepholume Shaders V1.1.0.' '# Zepholume unrelated shader payload.' }
-    Invoke-Invalid 'missing-final-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '## 1.1.0 — released' '## 1.1.0 — unreleased' }
-    Invoke-Invalid 'missing-v109-release-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '## 1.0.9 — released' '## 1.0.9 — unreleased' }
-    Invoke-Invalid 'missing-release-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '## 1.0.7 — released' '## 1.0.7 — candidate' }
-    Invoke-Invalid 'missing-development-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '## 1.0.6-dev-phase3 — unreleased' '## candidate' }
+    Invoke-Invalid 'stale-release-metadata' { param($root) Set-FixtureReplacement (Join-Path $root 'README.md') '# Zepholume Shaders V1.1.1' '# Zepholume Shaders V1.1.1 0.2.0-dev' }
+    Invoke-Invalid 'release-identification' { param($root) Set-FixtureReplacement (Join-Path $root 'shaders/shaders.properties') '# Zepholume Shaders V1.1.1.' '# Zepholume unrelated shader payload.' }
+    Invoke-Invalid 'mislabelled-candidate-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '# Zepholume Shaders V1.1.1' '# Zepholume Shaders V1.1.1-dev.1' }
+    Invoke-Invalid 'missing-v109-release-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '# Zepholume Shaders V1.1.1' '## V1.1.1-dev.1' }
+    Invoke-Invalid 'missing-release-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '# Zepholume Shaders V1.1.1' '# Changelog' }
+    Invoke-Invalid 'missing-development-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '# Zepholume Shaders V1.1.1' '## Zepholume Shaders V1.1.1' }
     $badZip = Join-Path $work 'backslash-paths.zip'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::Open($badZip, [IO.Compression.ZipArchiveMode]::Create)

@@ -260,7 +260,7 @@ if ($skyFragment -notmatch 'skyDir\s*=\s*zephSafeNormalize\s*\(\s*zephSkyViewPos
 # locks above: zero incident light must not retain albedo, while full light
 # preserves it.  This is a source-derived regression, not a rendered claim.
 if ($fragment -notmatch '(?m)^\s*uniform\s+sampler2D\s+lightmap\s*;') { throw 'Lighting regression: missing lightmap sampler.' }
-if ($fragment -notmatch 'source\.rgb\s*\*=\s*texture2D\s*\(\s*lightmap\s*,\s*zephLightCoord\s*\)\.rgb\s*;') { throw 'Lighting regression: source must apply per-surface lightmap irradiance.' }
+if ($fragment -notmatch 'source\.rgb\s*\*=\s*irradiance\s*;' -or $fragment -notmatch 'vec3\s+irradiance\s*=\s*texture2D\s*\(\s*lightmap\s*,\s*zephLightCoord\s*\)\.rgb\s*;') { throw 'Lighting regression: source must apply per-surface lightmap irradiance.' }
 if ($fragment -notmatch '#ifdef\s+ZEPH_LIGHTMAP_LIT_PROGRAM') { throw 'Lighting regression: lightmap sampling must be restricted to lit program routes.' }
 foreach ($case in @(
     [ordered]@{ Name = 'zero sky and block light'; Albedo = 0.80; Lightmap = 0.0; Expected = 0.0 },

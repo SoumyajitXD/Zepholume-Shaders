@@ -1,0 +1,9 @@
+# Shader loader compatibility
+
+The pack still uses GLSL 330 compatibility with standard legacy sky attributes. No extra shader features, buffers, programs or samplers are required. The End routes through world1 and no dimension.properties change was needed. On the Iris path, the rule uses installed StandardMacros fields and excludes Minecraft versions before 1.21.9. The conservative no-macro variant and Oculus omit the new geometry detection. The texture mask stays in the End textured fragment. Modern Iris route and vertex semantics were audited from installed bytecode. OptiFine fallback is statically compatible with the GLSL used and its loading/rendering was outside the test matrix.
+
+The standalone transform matrix uses installed Iris 1.11.4 / Minecraft 26.1.2, Iris 1.10.8 / Minecraft 1.21.11 and Oculus 1.8.0 / Minecraft 1.20.1. In that matrix, a standalone JVM runs the loader GLSL transform with synthetic input formats. The separate Intel GL compiler verifies linkage of transformed code. The WGL pixel fixtures validate the flash blend and shader, and the historical Dev.3 gameplay evidence covers only the developer's reported instance. Actual Dev.4 gameplay is pending.
+
+References [Iris G-buffers](https://shaders.properties/current/reference/programs/gbuffers/), [feature declarations](https://shaders.properties/current/reference/shadersproperties/features/), [dimension routing](https://shaders.properties/current/reference/miscellaneous/dimension_properties/), [Iris upstream](https://github.com/IrisShaders/Iris).
+
+Each installed loader supplied 315 logical transforms and 234 unique glslang-linked pairs, then passed native driver linking for all 315. The 1.21.11 installed client bytecode independently confirms the same object-space flash corners and scale as 26.1.2. [Native transformed matrix](evidence/loader-wgl.json)

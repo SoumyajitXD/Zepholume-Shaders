@@ -119,7 +119,7 @@ vec4 zephCloudBody(vec4 source, vec3 ray) {
     float day = zephDaylightFromElevation(zephCloudSun.w);
     float weather = zephSaturate(rainStrength);
     float twilight = zephClearTwilight(zephCloudSun.w, weather);
-    vec3 clearTint = mix(vec3(0.20, 0.28, 0.43), vec3(1.06, 1.03, 0.99), day);
+    vec3 clearTint = mix(vec3(0.18, 0.245, 0.36), vec3(1.08, 1.065, 1.025), day);
     vec3 tint = clearTint;
     if (twilight > 0.0) {
         float sunFacing = zephCloudNormalUp;
@@ -131,16 +131,16 @@ vec4 zephCloudBody(vec4 source, vec3 ray) {
         vec3 duskTint = mix(vec3(0.49, 0.45, 0.61), duskWarm, sunFacing);
         // Subtle anti-solar dusk arch tint on cloud undersides at twilight.
         duskTint = mix(duskTint, vec3(0.54, 0.36, 0.50), (1.0 - zephCloudNormalUp) * (1.0 - sunFacing) * 0.35);
-        tint = mix(clearTint, duskTint, twilight * 0.69);
+        tint = mix(clearTint, duskTint, twilight * 0.63);
     }
-    float facet = mix(mix(0.64, 1.06, zephCloudNormalUp), 0.86, weather * 0.70);
+    float facet = mix(mix(0.71, 1.035, zephCloudNormalUp), 0.83, weather * 0.58);
     vec4 cloud = vec4(source.rgb * tint * facet, source.a);
 #if ZEPH_EFFECTIVE_CLOUD_TIER >= 2
     cloud = zephCloudRelief(cloud, source.rgb, ray, day, twilight, weather);
 #endif
     if (weather > 0.0) {
         float luminance = dot(cloud.rgb, zephLumaWeights);
-        vec3 overcast = zephOvercastColour(luminance * mix(0.86, 0.98, zephCloudNormalUp));
+        vec3 overcast = zephOvercastColour(luminance * mix(0.81, 0.97, zephCloudNormalUp));
         cloud.rgb = mix(cloud.rgb, overcast, weather * (0.92 - 0.16 * weather));
     }
     return cloud;

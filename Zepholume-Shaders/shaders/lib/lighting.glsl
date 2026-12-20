@@ -103,7 +103,7 @@ vec3 zephTerrainSolarLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, f
         }
         if (material == 10112.0) {
             float heat = smoothstep(0.07, 0.66, linearColour.r);
-            return linearColour * mix(vec3(0.97, 0.89, 0.94), vec3(1.0, 1.13, 1.05), heat);
+            return linearColour * mix(vec3(0.97, 0.89, 0.94), vec3(1.0, 1.19, 1.08), heat);
         }
     }
 #endif
@@ -172,7 +172,7 @@ vec3 zephApplySceneLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, flo
     return linearColour;
 #elif defined(ZEPH_DIM_NETHER)
     float upward = zephSaturate(dot(normal, zephWorldUpView()) * 0.5 + 0.5);
-    vec3 lit = linearColour * mix(0.91, 1.055, upward);
+    vec3 lit = linearColour * mix(0.95, 1.065, upward);
     vec2 levels = zephLightingLevels(lightCoord);
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 2
     // Downward faces can catch warm reflected block light in lava caverns.
@@ -181,7 +181,7 @@ vec3 zephApplySceneLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, flo
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 3
     bounce *= smoothstep(0.16, 0.92, levels.x);
 #endif
-    lit *= 1.0 + bounce * vec3(0.08, 0.026, 0.005);
+    lit *= 1.0 + bounce * vec3(0.095, 0.050, 0.012);
 #endif
     return zephBlockLightWarmthFromLevels(lit, levels, 0.0, 0.0);
 #elif defined(ZEPH_DIM_END)
@@ -261,9 +261,9 @@ vec3 zephDimensionTerrainLighting(vec3 lightmapped, vec3 normal, vec2 lightCoord
         // Preserve the source texture. Warmer core values gain gold relief
         // while the darker crust retains variation and red stays bounded.
         float heat = smoothstep(0.07, 0.66, lightmapped.r);
-        vec3 tint = mix(vec3(0.97, 0.89, 0.94), vec3(1.0, 1.13, 1.05), heat);
+        vec3 tint = mix(vec3(0.97, 0.89, 0.94), vec3(1.0, 1.19, 1.08), heat);
 #if ZEPH_EFFECTIVE_MATERIAL_QUALITY >= 2
-        tint.g *= 1.0 + 0.08 * heat * heat;
+        tint.g *= 1.0 + 0.10 * heat * heat;
 #endif
         return lightmapped * tint;
     }
@@ -279,10 +279,10 @@ vec3 zephDimensionTerrainLighting(vec3 lightmapped, vec3 normal, vec2 lightCoord
     if (material == 10113.0) {
         // Warm porous End stone stays distinct from the cool void even when
         // softly lit. The lighting remains multiplicative at black.
-        lit *= vec3(1.072, 1.043, 1.005);
+        lit *= vec3(1.035, 1.042, 1.005);
 #if ZEPH_EFFECTIVE_MATERIAL_QUALITY >= 2
         float stoneTone = zephSaturate(dot(lightmapped, vec3(0.2126, 0.7152, 0.0722)) * 2.0);
-        lit *= 1.0 + stoneTone * vec3(0.030, 0.022, -0.015);
+        lit *= 1.0 + stoneTone * vec3(0.018, 0.022, -0.010);
 #endif
     } else if (material == 10115.0) {
         float upward = clamp(dot(normal, zephWorldUpView()), -1.0, 1.0);

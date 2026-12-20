@@ -115,7 +115,7 @@ value.ZEPH_WEATHER_QUALITY.0=Off
 value.ZEPH_WEATHER_QUALITY.1=Low
 value.ZEPH_WEATHER_QUALITY.2=High
 value.ZEPH_WEATHER_QUALITY.3=Ultra
-option.ZEPH_WEATHER_QUALITY.comment=Controls the colour response of falling rain and snow. Off keeps precipitation visible.
+option.ZEPH_WEATHER_QUALITY.comment=Controls the colour and near-camera opacity of rain and snow. Off keeps precipitation visible.
 
 option.ZEPH_WATER_WAVES=Water movement
 value.ZEPH_WATER_WAVES.0=Off
