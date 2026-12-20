@@ -1,5 +1,8 @@
 # Installing Zepholume Shaders
 
+> **Current release guidance (V1.1.1, December 2026):** Download a V1.1.1 file from [CurseForge Files](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files/all) when available for your Minecraft version. Put the intact ZIP in your instance's `shaderpacks` folder, select it using Iris or a compatible Oculus setup, and start with Balanced. Keep V1.1.0 for rollback. The [V1.1.1 GitHub archive](../Releases/Zepholume-Shaders-1.1.1.zip) is now present. The V1.0.9 steps below are preserved as an **historical build and integrity reference**, not current installation advice. For release-specific compatibility, see [V1.1.1 compatibility](../Zepholume-Shaders/docs/COMPATIBILITY_MATRIX.md).
+
+
 Zepholume is a **Minecraft Java Edition** shader pack. It does not include Minecraft, Iris, Oculus, a mod loader or Java.
 
 ## Download or build the archive
