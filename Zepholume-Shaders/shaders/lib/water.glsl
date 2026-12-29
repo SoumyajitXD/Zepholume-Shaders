@@ -53,7 +53,7 @@ vec3 zephWaterRippleNormal(vec3 normal, vec3 worldUp, float facetNdotV, vec3 vie
     float grazing = smoothstep(0.0, 0.14, max(facetNdotV, 0.0));
     float rippleMask = top * grazing;
     if (rippleMask <= 0.0) return normal;
-    vec2 scaledWorld = zephWaterPhasePosition(-viewDirection) * zephWaterPhaseScale;
+    vec2 scaledWorld = zephWaterPhaseCoord;
     float t = frameTimeCounter * 0.001745329252;
     const vec2 swellAxis = vec2(3.0, 2.0);
     float broad = dot(scaledWorld, swellAxis) + t * 300.0;
@@ -139,7 +139,7 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
     if (skyExposure <= 0.0) return transmission;
 
     vec3 viewDir = zephDirectionFromLength(viewDirection, distance);
-    vec3 worldUp = zephWorldUpView();
+    vec3 worldUp = zephWorldUp;
     float facetNdotV = dot(normal, viewDir);
 #if defined(ZEPH_WATER_PROGRAM) && ZEPH_EFFECTIVE_WATER_TIER >= 2 && ZEPH_EFFECTIVE_WATER_WAVES == 1
     // Fade the shading-only ripple with exposure so the cutoff has no seam.
@@ -175,7 +175,7 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
     // The loader sky is the common colour anchor; avoid a strong fixed blue
     // cast that contradicts sunset, weather, or biome colours.
     vec3 reflectedSky = zephWaterDecode(skyColor) * vec3(0.94, 0.97, 1.0);
-    float storm = zephSaturate(rainStrength);
+    float storm = zephCelestialState.z;
 
     // A modest face-on response and stronger grazing response make the
     // transition legible while preserving transparency through the surface.
@@ -194,10 +194,10 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
     // only the already-clamped, exact-zero uniform weights.
     // Interpolated lightmap skylight is a local proxy, not a visibility test.
     // Gate only sky-derived terms; transmitted block-lit water stays intact.
-    vec3 sunDir = zephSafeNormalize(sunPosition);
-    float sunElevation = dot(sunDir, worldUp);
-    float daylight = zephDaylightFromElevation(sunElevation);
-    float sunWeight = zephSolarIllumination(sunElevation, storm);
+    vec3 sunDir = zephSunDir;
+    float sunElevation = zephCelestialState.x;
+    float daylight = zephCelestialState.y;
+    float sunWeight = zephSolarIlluminationFromState(sunElevation, daylight, storm);
 #if defined(ZEPH_WATER_REFLECTION) && ZEPH_WATER_REFLECTION == 2
     const float glintStrength = 1.15;
 #else
@@ -217,7 +217,7 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
     float frontVisibility = zephSaturate(signedNdotV * 12.5);
     float openNight = (1.0 - daylight) * skyExposure * frontVisibility;
     transmission *= vec3(1.0, 1.0 - 0.10 * openNight, 1.0 - 0.35 * openNight);
-    float sunset = zephClearTwilight(sunElevation, storm);
+    float sunset = zephCelestialState.w;
     float upperSkyWeight = daylight * (1.0 - storm);
     if (sunset > 0.0 || upperSkyWeight > 0.0) {
         vec3 reflectedDirection = 2.0 * signedNdotV * normal - viewDir;
@@ -241,12 +241,12 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
     return max(surface + vec3(0.10, 0.094, 0.080) * (sheen * glintStrength), vec3(0.0));
 #else
     vec3 sunSpecular = vec3(0.0);
-    if (sunWeight > 0.0) {
+    if (sunWeight > 0.0 && NdotV > 0.0) {
         // A light above the world horizon can still lie behind this facet.
         // Local incident cosine makes its contribution vanish continuously
         // at the facet horizon. The half-vector alone cannot enforce this.
         float sunIncidence = max(dot(normal, sunDir), 0.0);
-        if (sunIncidence > 0.0 && NdotV > 0.0) {
+        if (sunIncidence > 0.0) {
             vec3 sunHalf = zephSafeNormalize(viewDir + sunDir);
             float sunNdotH = max(dot(normal, sunHalf), 0.0);
             float sunSpecFactor = zephWaterSpecularLobe(sunNdotH, mix(0.07, 0.36, storm)) * sunWeight;
@@ -259,12 +259,13 @@ vec3 zephWaterSurfaceLinear(vec3 displayColour, vec3 normal, vec3 viewDirection,
     }
 
     vec3 moonSpecular = vec3(0.0);
-    if (daylight < 1.0) {
+    // Front-face specular is exactly zero at and behind the facet horizon.
+    if (daylight < 1.0 && NdotV > 0.0) {
         vec3 moonDir = zephSafeNormalize(moonPosition);
-        float moonWeight = zephLunarIllumination(sunElevation, dot(moonDir, worldUp), storm);
+        float moonWeight = zephLunarIlluminationFromState(daylight, dot(moonDir, worldUp), storm);
         if (moonWeight > 0.0) {
             float moonIncidence = max(dot(normal, moonDir), 0.0);
-            if (moonIncidence > 0.0 && NdotV > 0.0) {
+            if (moonIncidence > 0.0) {
                 vec3 moonHalf = zephSafeNormalize(viewDir + moonDir);
                 float moonNdotH = max(dot(normal, moonHalf), 0.0);
                 float moonSpecFactor = zephSpecularLobe(moonNdotH) * moonWeight;

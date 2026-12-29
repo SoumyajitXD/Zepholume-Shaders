@@ -3,10 +3,23 @@
 #include "/lib/profile.glsl"
 #include "/lib/common.glsl"
 #include "/lib/water.glsl"
-#if defined(ZEPH_DIM_END) && defined(ZEPH_TERRAIN_PROGRAM)
+#if (defined(ZEPH_DIM_END) && defined(ZEPH_TERRAIN_PROGRAM)) || (defined(ZEPH_DIM_NETHER) && ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0)
 #include "/lib/dimension_atmosphere.glsl"
 uniform vec3 fogColor;
+#endif
+#if defined(ZEPH_DIM_END) && defined(ZEPH_TERRAIN_PROGRAM)
 flat varying vec4 zephEndTerrainFog;
+#elif defined(ZEPH_DIM_NETHER) && ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+flat varying vec4 zephNetherFogFloor;
+flat varying vec3 zephNetherFogCeiling;
+#endif
+flat varying vec3 zephWorldUp;
+#if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
+flat varying vec3 zephSunDir;
+flat varying vec4 zephCelestialState;
+#endif
+#if !defined(ZEPH_DIM_NETHER) && defined(ZEPH_WATER_PROGRAM) && ZEPH_EFFECTIVE_WATER_TIER >= 2 && ZEPH_EFFECTIVE_WATER_WAVES == 1
+varying vec2 zephWaterPhaseCoord;
 #endif
 #if defined(ZEPH_TERRAIN_PROGRAM) && ZEPH_EFFECTIVE_PROFILE_TIER > 0 && ZEPH_WIND_STRENGTH > 0 && !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
 #define ZEPH_VEGETATION_WIND
@@ -103,6 +116,19 @@ varying vec3 zephViewDirection;
 void main() {
 #if defined(ZEPH_DIM_END) && defined(ZEPH_TERRAIN_PROGRAM)
     zephEndTerrainFog = zephEndFogBase(fogColor);
+#elif defined(ZEPH_DIM_NETHER) && ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+    zephNetherFogBase(fogColor, zephNetherFogFloor, zephNetherFogCeiling);
+#endif
+    vec3 worldUp = zephWorldUpView();
+    zephWorldUp = worldUp;
+#if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
+    vec3 sunDir = zephSafeNormalize(sunPosition);
+    float sunElevation = dot(sunDir, worldUp);
+    float daylight = zephDaylightFromElevation(sunElevation);
+    float storm = zephSaturate(rainStrength);
+    float twilight = zephClearTwilight(sunElevation, storm);
+    zephSunDir = sunDir;
+    zephCelestialState = vec4(sunElevation, daylight, storm, twilight);
 #endif
     vec4 position = gl_Vertex;
     vec4 viewPosition = gl_ModelViewMatrix * position;
@@ -123,7 +149,15 @@ void main() {
         // The displacement is vertical and affine in view space. Reuse the
         // transformed undisplaced position instead of multiplying it twice.
         viewPosition += gl_ModelViewMatrix[1] * (displaced.y - position.y);
+#if !defined(ZEPH_DIM_NETHER)
+        zephWaterPhaseCoord = zephWaterPhasePosition(viewPosition.xyz) * zephWaterPhaseScale;
+#endif
     }
+#if !defined(ZEPH_DIM_NETHER)
+    else {
+        zephWaterPhaseCoord = vec2(0.0);
+    }
+#endif
 #endif
 #endif
 #if defined(ZEPH_TERRAIN_PROGRAM) && ZEPH_EFFECTIVE_MATERIAL_QUALITY > 0

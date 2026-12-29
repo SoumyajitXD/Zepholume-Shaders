@@ -49,8 +49,21 @@ flat varying float zephTranslucentMaterial;
 // be declared before the function bodies are parsed.
 #if defined(ZEPH_DIM_END) && defined(ZEPH_TERRAIN_PROGRAM)
 flat varying vec4 zephEndTerrainFog;
+#elif defined(ZEPH_DIM_NETHER) && ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+flat varying vec4 zephNetherFogFloor;
+flat varying vec3 zephNetherFogCeiling;
+#define ZEPH_HAS_NETHER_FOG_BASE
+#endif
+flat varying vec3 zephWorldUp;
+#if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
+flat varying vec3 zephSunDir;
+flat varying vec4 zephCelestialState;
+#endif
+#if !defined(ZEPH_DIM_NETHER) && defined(ZEPH_WATER_PROGRAM) && ZEPH_EFFECTIVE_WATER_TIER >= 2 && ZEPH_EFFECTIVE_WATER_WAVES == 1
+varying vec2 zephWaterPhaseCoord;
 #endif
 #include "/lib/fog.glsl"
+#undef ZEPH_HAS_NETHER_FOG_BASE
 #if ZEPH_EFFECTIVE_UNDERWATER_QUALITY > 0
 #include "/lib/underwater.glsl"
 #endif
@@ -117,12 +130,12 @@ void main() {
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY > 0
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
     vec2 handLevels = zephLightingLevels(zephLightCoord);
-    float handDaylight = zephDaylightFromSun();
+    float handDaylight = zephCelestialState.y;
     float handSky = zephSceneSkyWeightFromLevels(handLevels);
     // Keep outdoor night hands aligned with terrain ambient instead of glowing at 1.0x.
     handLinear *= mix(1.0, mix(0.84, 1.0, handDaylight), handSky);
 #if ZEPH_BLOCK_LIGHT_WARMTH > 0
-    handLinear = zephBlockLightWarmthFromLevels(handLinear, handLevels, handDaylight, rainStrength);
+    handLinear = zephBlockLightWarmthFromLevels(handLinear, handLevels, handDaylight, zephCelestialState.z);
 #endif
 #elif ZEPH_BLOCK_LIGHT_WARMTH > 0
     handLinear = zephBlockLightWarmth(handLinear, zephLightCoord, 0.0, 0.0);
@@ -136,8 +149,7 @@ void main() {
     vec3 linear = zephDecodeDisplay(source.rgb);
 #if defined(ZEPH_LIGHTMAP_LIT_PROGRAM) && ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY > 0 && ZEPH_BLOCK_LIGHT_WARMTH > 0
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
-    float particleDaylight = zephDaylightFromSun();
-    linear = zephBlockLightWarmth(linear, zephLightCoord, particleDaylight, rainStrength);
+    linear = zephBlockLightWarmth(linear, zephLightCoord, zephCelestialState.y, zephCelestialState.z);
 #else
     linear = zephBlockLightWarmth(linear, zephLightCoord, 0.0, 0.0);
 #endif
@@ -209,7 +221,7 @@ void main() {
         // and exact endpoints have no angular term.
         float fogElevation = 0.0;
         if (isEyeInWater == 0 && zephDistance > fogStart && zephDistance < fogEnd) {
-            fogElevation = dot(zephDirectionFromLength(zephViewDirection, zephDistance), zephWorldUpView());
+            fogElevation = dot(zephDirectionFromLength(zephViewDirection, zephDistance), zephWorldUp);
         }
         float fogFactor = zephFogFactor(zephDistance, fogElevation);
 #endif

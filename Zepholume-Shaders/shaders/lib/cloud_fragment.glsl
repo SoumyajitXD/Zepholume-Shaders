@@ -19,9 +19,15 @@ varying vec3 zephCloudViewPosition;
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END) && ZEPH_EFFECTIVE_CLOUD_QUALITY > 0 && ZEPH_EFFECTIVE_CLOUD_TIER >= 1
 varying float zephCloudNormalUp;
 flat varying vec4 zephCloudSun;
+flat varying vec3 zephCloudWorldUp;
+flat varying vec3 zephCloudLightState;
 #if ZEPH_EFFECTIVE_CLOUD_TIER >= 2
 varying float zephCloudSunFacing;
-flat varying vec2 zephCloudPlanarSun;
+varying vec2 zephCloudNoisePos;
+flat varying vec2 zephCloudPlanarSunRotated;
+#if ZEPH_EFFECTIVE_CLOUD_TIER >= 3
+flat varying vec4 zephCloudMoon;
+#endif
 
 vec3 zephCloudField(vec2 position) {
     uvec2 cell = uvec2(ivec2(floor(position)));
@@ -41,8 +47,7 @@ vec3 zephCloudField(vec2 position) {
 }
 
 vec4 zephCloudRelief(vec4 cloud, vec3 source, vec3 ray, float daylight, float twilight, float weather) {
-    const mat2 basis = mat2(0.86, -0.51, 0.51, 0.86);
-    vec2 position = basis * zephCloudTexCoord * 12.0;
+    vec2 position = zephCloudNoisePos;
     vec2 footprint = fwidth(position);
     float pixel = max(footprint.x, footprint.y);
     float resolved = 1.0 - smoothstep(0.23, 0.81, pixel);
@@ -72,7 +77,7 @@ vec4 zephCloudRelief(vec4 cloud, vec3 source, vec3 ray, float daylight, float tw
         float coverage = smoothstep(threshold - edge, threshold + edge, field.x);
         cloud.a *= mix(1.0, mix(0.16, 1.0, coverage), resolved);
         density = mix(density, field.x, resolved);
-        facing = dot(field.yz, basis * zephCloudPlanarSun) * resolved;
+        facing = dot(field.yz, zephCloudPlanarSunRotated) * resolved;
     }
 
     float body = smoothstep(0.41, 0.82, density);
@@ -82,30 +87,37 @@ vec4 zephCloudRelief(vec4 cloud, vec3 source, vec3 ray, float daylight, float tw
     // A fully overcast cloud has no direct rim, solar relief, or lunar lobe.
     // Finish only the density shading here. The shared overcast grade follows.
     if (clear <= 0.0) return cloud;
-    float faceLight = (zephCloudSunFacing - 0.5) * 0.31;
-    float relief = clamp(-facing, -0.65, 0.65) * 0.21;
-    cloud.rgb *= 1.0 + (faceLight + relief) * direct;
+#if ZEPH_EFFECTIVE_CLOUD_TIER >= 3
+    float moonLight = zephCloudMoon.w;
+    if (direct <= 0.0 && moonLight <= 0.0) return cloud;
+    float thin = 1.0 - smoothstep(0.37, 0.75, density);
+#else
+    if (direct <= 0.0) return cloud;
+    float thin = 1.0 - smoothstep(0.37, 0.75, density);
+#endif
+    // Deep night has no solar relief or rim contribution.
+    if (direct > 0.0) {
+        float faceLight = (zephCloudSunFacing - 0.5) * 0.31;
+        float relief = clamp(-facing, -0.65, 0.65) * 0.21;
+        cloud.rgb *= 1.0 + (faceLight + relief) * direct;
 
 #if ZEPH_EFFECTIVE_CLOUD_TIER >= 4
-    float sunwardDepth = density + clamp(facing, -0.6, 0.6) * 0.29;
-    float blocked = smoothstep(0.48, 0.96, sunwardDepth);
-    cloud.rgb *= 1.0 - blocked * (0.09 + 0.13 * underside) * direct;
+        float sunwardDepth = density + clamp(facing, -0.6, 0.6) * 0.29;
+        float blocked = smoothstep(0.48, 0.96, sunwardDepth);
+        cloud.rgb *= 1.0 - blocked * (0.09 + 0.13 * underside) * direct;
 #endif
 
-    float thin = 1.0 - smoothstep(0.37, 0.75, density);
-    float sunward = max(dot(ray, zephCloudSun.xyz), 0.0);
-    float solarPhase = sunward * sunward;
-    solarPhase *= solarPhase;
-    vec3 rimColour = mix(vec3(0.91, 0.77, 0.55), vec3(1.0, 0.45, 0.22), twilight);
-    float solarRim = solarPhase * (0.045 + 0.25 * thin) * direct;
-    cloud.rgb += source * rimColour * solarRim;
+        float sunward = max(dot(ray, zephCloudSun.xyz), 0.0);
+        float solarPhase = sunward * sunward;
+        solarPhase *= solarPhase;
+        vec3 rimColour = mix(vec3(0.91, 0.77, 0.55), vec3(1.0, 0.45, 0.22), twilight);
+        float solarRim = solarPhase * (0.045 + 0.25 * thin) * direct;
+        cloud.rgb += source * rimColour * solarRim;
+    }
 
 #if ZEPH_EFFECTIVE_CLOUD_TIER >= 3
-    if (daylight < 1.0) {
-        vec3 moonDir = zephSafeNormalize(moonPosition);
-        vec3 worldUp = zephWorldUpView();
-        float moonLight = zephLunarIllumination(zephCloudSun.w, dot(moonDir, worldUp), weather) * clear;
-        float moonward = max(dot(ray, moonDir), 0.0);
+    if (moonLight > 0.0) {
+        float moonward = max(dot(ray, zephCloudMoon.xyz), 0.0);
         float lunarPhase = moonward * moonward;
         float lunarLight = moonLight * (0.08 + lunarPhase * lunarPhase * (0.15 + thin * 0.34));
         cloud.rgb += source * vec3(0.15, 0.24, 0.44) * lunarLight;
@@ -115,10 +127,7 @@ vec4 zephCloudRelief(vec4 cloud, vec3 source, vec3 ray, float daylight, float tw
 }
 #endif
 
-vec4 zephCloudBody(vec4 source, vec3 ray) {
-    float day = zephDaylightFromElevation(zephCloudSun.w);
-    float weather = zephSaturate(rainStrength);
-    float twilight = zephClearTwilight(zephCloudSun.w, weather);
+vec4 zephCloudBody(vec4 source, vec3 ray, float day, float weather, float twilight) {
     vec3 clearTint = mix(vec3(0.18, 0.245, 0.36), vec3(1.08, 1.065, 1.025), day);
     vec3 tint = clearTint;
     if (twilight > 0.0) {
@@ -162,18 +171,25 @@ void main() {
 #endif
 #if ZEPH_EFFECTIVE_FOG_QUALITY > 0 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
         if (cloudFog > 0.0 && cloudFog < 1.0) {
+#if ZEPH_EFFECTIVE_CLOUD_QUALITY > 0 && ZEPH_EFFECTIVE_CLOUD_TIER >= 1
+            rayElevation = dot(ray, zephCloudWorldUp);
+#else
             rayElevation = dot(ray, zephWorldUpView());
+#endif
             cloudFog = zephAirExtinction(cloudFog, rayElevation, rainStrength);
         }
 #endif
     }
 #endif
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END) && ZEPH_EFFECTIVE_CLOUD_QUALITY > 0 && ZEPH_EFFECTIVE_CLOUD_TIER >= 1
+    float cloudDay = zephCloudLightState.x;
+    float cloudWeather = zephCloudLightState.y;
+    float cloudTwilight = zephCloudLightState.z;
     if (isEyeInWater == 0) {
 #if ZEPH_EFFECTIVE_CLOUD_TIER >= 2
-        source = zephCloudBody(source, ray);
+        source = zephCloudBody(source, ray, cloudDay, cloudWeather, cloudTwilight);
 #else
-        source = zephCloudBody(source, vec3(0.0));
+        source = zephCloudBody(source, vec3(0.0), cloudDay, cloudWeather, cloudTwilight);
 #endif
 #if ZEPH_EFFECTIVE_CLOUD_TIER >= 3
         source.a *= 1.0 - 0.22 * cloudFog * cloudFog;
@@ -184,16 +200,27 @@ void main() {
         vec3 fogCol;
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END) && ZEPH_EFFECTIVE_PROFILE_TIER > 0 && ZEPH_EFFECTIVE_FOG_QUALITY > 0 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
         if (isEyeInWater == 0) {
-            float day = zephDaylightFromElevation(zephCloudSun.w);
+#if ZEPH_EFFECTIVE_CLOUD_QUALITY > 0 && ZEPH_EFFECTIVE_CLOUD_TIER >= 1
+            float day = cloudDay;
+            float w = cloudWeather;
+            float tw = cloudTwilight;
+            vec3 worldUp = zephCloudWorldUp;
+            vec3 sunDir = zephCloudSun.xyz;
+#else
+            vec3 worldUp = zephWorldUpView();
+            vec3 sunDir = zephSafeNormalize(sunPosition);
+            float sunElev = dot(sunDir, worldUp);
+            float day = zephDaylightFromElevation(sunElev);
             float w = zephSaturate(rainStrength);
-            float tw = zephClearTwilight(zephCloudSun.w, w);
-#if ZEPH_EFFECTIVE_CLOUD_TIER >= 2
-            float elev = (cloudFog < 1.0) ? rayElevation : dot(ray, zephWorldUpView());
-            float sDot = dot(ray, zephCloudSun.xyz);
+            float tw = zephClearTwilight(sunElev, w);
+#endif
+#if ZEPH_EFFECTIVE_CLOUD_QUALITY > 0 && ZEPH_EFFECTIVE_CLOUD_TIER >= 2
+            float elev = (cloudFog < 1.0) ? rayElevation : dot(ray, worldUp);
+            float sDot = dot(ray, sunDir);
 #else
             vec3 fRay = (cloudFog < 1.0) ? ray : zephDirectionFromLength(zephCloudViewPosition, distance);
-            float elev = (cloudFog < 1.0) ? rayElevation : dot(fRay, zephWorldUpView());
-            float sDot = dot(fRay, zephCloudSun.xyz);
+            float elev = (cloudFog < 1.0) ? rayElevation : dot(fRay, worldUp);
+            float sDot = dot(fRay, sunDir);
 #endif
             fogCol = zephOpenAirHaze(fogColor, day, w, tw, elev, sDot);
         } else {

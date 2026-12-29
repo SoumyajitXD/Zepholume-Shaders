@@ -66,7 +66,7 @@ vec3 zephWeatherFog(vec3 colour) {
 #endif
     float factor = zephFogFactor(distance, elevation);
     if (factor <= 0.0) return colour;
-    return mix(colour, zephFogColour(-zephViewDirection), factor);
+    return mix(colour, zephFogColour(zephDirectionFromLength(-zephViewDirection, distance)), factor);
 }
 
 void main() {

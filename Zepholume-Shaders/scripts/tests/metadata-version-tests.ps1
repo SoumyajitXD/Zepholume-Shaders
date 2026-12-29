@@ -15,16 +15,16 @@ try {
         $success = $LASTEXITCODE -eq 0
         if ($success -ne $Expected -or ($Diagnostic -and $output -notmatch [regex]::Escape($Diagnostic))) { throw "Unexpected validator result for $Version : $output" }
     }
-    Check '1.1.1' $true ''
+    Check '1.1.2' $true ''
     Check '1.1.0' $false 'Shader properties must identify V1.1.0.'
     $readme = Join-Path $fixture 'README.md'
-    $text = [IO.File]::ReadAllText($readme).Replace('Zepholume Shaders V1.1.1','Zepholume Shaders V1.1.1-dev.999')
+    $text = [IO.File]::ReadAllText($readme).Replace('Zepholume Shaders V1.1.2','Zepholume Shaders V1.1.2-invalid')
     [IO.File]::WriteAllText($readme, $text, [Text.UTF8Encoding]::new($false))
-    Check '1.1.1' $false 'README must identify V1.1.1'
-    [IO.File]::WriteAllText($readme, $text.Replace('Zepholume Shaders V1.1.1-dev.999','Zepholume Shaders V1.1.1'), [Text.UTF8Encoding]::new($false))
+    Check '1.1.2' $false 'README must identify V1.1.2'
+    [IO.File]::WriteAllText($readme, $text.Replace('Zepholume Shaders V1.1.2-invalid','Zepholume Shaders V1.1.2'), [Text.UTF8Encoding]::new($false))
     $common = Join-Path $fixture 'shaders/lib/common.glsl'
     [IO.File]::AppendAllText($common, "`n#include `"/../outside.glsl`"`n")
-    Check '1.1.1' $false 'Unsafe include path:'
+    Check '1.1.2' $false 'Unsafe include path:'
     Write-Host 'Metadata and include tests passed: matching source, wrong expectation, mismatched README, and traversal include.'
 } finally {
     if (Test-Path -LiteralPath $fixture) { Remove-Item -LiteralPath $fixture -Recurse -Force }

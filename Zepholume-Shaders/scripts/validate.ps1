@@ -1,11 +1,11 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$Root = (Split-Path -Parent $PSScriptRoot),
     [string]$Package,
     [ValidateSet('Source','Extracted','Zip','Historical')][string]$Mode,
     [string]$ReferenceSource,
     [ValidatePattern('^\d+\.\d+\.\d+(?:-dev\.\d+)?$')]
-    [string]$ExpectedVersion = '1.1.1'
+    [string]$ExpectedVersion = '1.1.2'
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'distribution-layout.ps1')

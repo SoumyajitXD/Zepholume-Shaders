@@ -71,6 +71,7 @@ def main(arguments=None, session=None):
     parser.add_argument("--material-id", type=float, help="Synthetic mc_Entity ID (overrides --water)")
     parser.add_argument("--block-coord", type=float, default=0.5, help="Synthetic transformed block lightmap coordinate")
     parser.add_argument("--sky-coord", type=float, default=0.5, help="Synthetic transformed sky lightmap coordinate")
+    parser.add_argument("--light-gradient", action="store_true", help="Vary block and sky coordinates over the quad")
     parser.add_argument("--sun-y", type=float, default=1.0)
     parser.add_argument("--sun-x", type=float, default=0.0, help="Horizontal sun component for twilight fixtures")
     parser.add_argument("--sun-z", type=float, default=0.0, help="View-space depth component for synthetic highlight alignment")
@@ -98,6 +99,8 @@ def main(arguments=None, session=None):
     parser.add_argument("--vertex-rgb", type=float, default=1.0)
     parser.add_argument("--normal", type=float, nargs=3, default=(0,0,1))
     parser.add_argument("--benchmark", type=Path)
+    parser.add_argument("--benchmark-version", action="append", help="Override historical benchmark reference versions; repeat for multiple references")
+    parser.add_argument("--benchmark-warmup-rounds", type=int, default=1, help="Repeat the balanced warmup sequence before timer queries")
     parser.add_argument("--prism-matrix", action="store_true")
     parser.add_argument("--all-orders", action="store_true", help="Measure all version permutations")
     parser.add_argument("--light-rgb", type=float, nargs=3)
@@ -110,6 +113,8 @@ def main(arguments=None, session=None):
     parser.add_argument("--flash-linear", action="store_true", help="Test linear filtering of flash texture edges")
     parser.add_argument("--eclipse-matrix", action="store_true", help="Compare 1.1.0, Dev.2 and Dev.3 archives")
     args = parser.parse_args(arguments)
+    if args.benchmark_warmup_rounds < 1:
+        parser.error("benchmark warmup rounds must be positive")
     flash = args.end_flash is not None
     if flash and not (0 <= args.end_flash <= 1 and args.dimension == "End"
                       and args.program == "gbuffers_skytextured" and not args.scene and not args.blend):
@@ -241,6 +246,8 @@ def main(arguments=None, session=None):
             references = ("1.0.9", "1.1.0", "dev2") if args.prism_matrix else ("1.1.0", "1.1.1-dev.1")
             if args.eclipse_matrix:
                 references = ("1.1.0", "1.1.1-dev.2", "1.1.1-dev.3")
+            if args.benchmark_version:
+                references = args.benchmark_version
             for version in references:
                 old_key = (args.benchmark/(version+"-variants"), args.benchmark/version/"shaders")
                 if old_key not in run.variants:
@@ -424,7 +431,9 @@ def main(arguments=None, session=None):
             for index in indices:
                 x, y, s, t = corners[index]
                 multi_tex(0x84C0, s, t)
-                multi_tex(0x84C1, args.block_coord, args.sky_coord)
+                block_coord = 0.03125 + 0.9375*s if args.light_gradient else args.block_coord
+                sky_coord = 0.03125 + 0.9375*t if args.light_gradient else args.sky_coord
+                multi_tex(0x84C1, block_coord, sky_coord)
                 if flash:
                     vertex(x, 0, -y)
                 else:
@@ -536,12 +545,14 @@ def main(arguments=None, session=None):
             rotations = [order[n:]+order[:n] for order in (versions,versions[::-1]) for n in range(len(versions))]
             if args.all_orders:
                 rotations = list(permutations(versions))
-            for order in rotations:
+            warmup_start = time.monotonic()
+            for order in rotations * args.benchmark_warmup_rounds:
                 for name in order:
                     activate(programs[name])
                     for _ in range(draws):
                         draw()
             flush()
+            warmup_seconds = time.monotonic() - warmup_start
             rounds = 120 if args.all_orders else 56 if args.prism_matrix else 24
             queries = (u*(rounds*len(versions)))()
             gen_queries(len(queries), queries)
@@ -580,7 +591,7 @@ def main(arguments=None, session=None):
                     summaries[name]={"median_us":statistics.median(per_draw),"p95_us":per_draw[math.ceil(0.95*len(per_draw))-1]}
                     summaries[name]["p99_us"] = per_draw[math.ceil(0.99 * len(per_draw))-1]
                     summaries[name]["sample_variance_us2"] = statistics.variance(per_draw)
-                timing=dict(query_retrieval="batched with GL_QUERY_RESULT_AVAILABLE", draws_per_sample=draws, warmup_batches_per_version=len(rotations), samples=samples, per_draw=summaries)
+                timing=dict(query_retrieval="batched with GL_QUERY_RESULT_AVAILABLE", draws_per_sample=draws, warmup_batches_per_version=len(rotations)*args.benchmark_warmup_rounds, warmup_seconds=warmup_seconds, samples=samples, per_draw=summaries)
             finally:
                 delete_queries(len(queries),queries)
         out_of_normalized_range = sum(v < 0 or v > 1 for v in pixels)
@@ -593,7 +604,7 @@ def main(arguments=None, session=None):
         result = {"status": "NATIVE GPU RENDER VERIFIED", "synthetic": True, "driver": driver,
                   "variant": {stage: {"source": selected[stage]["OriginalSource"], "hash": selected[stage]["ContentHash"]} for stage in selected},
                   "profile": args.profile, "dimension": args.dimension, "program": args.program,
-                  "fixture": {"albedo": args.albedo, "light": args.light, "light_rgb": args.light_rgb, "light_high": args.light_high, "alpha": args.alpha, "water_material": args.water, "material_id": args.material_id, "block_coord": args.block_coord, "sky_coord": args.sky_coord, "uniforms": uniforms,
+                  "fixture": {"albedo": args.albedo, "light": args.light, "light_rgb": args.light_rgb, "light_high": args.light_high, "alpha": args.alpha, "water_material": args.water, "material_id": args.material_id, "block_coord": args.block_coord, "sky_coord": args.sky_coord, "light_gradient": args.light_gradient, "uniforms": uniforms,
                               "gbufferModelView": camera_matrix,
                               "geometry": {"full_screen_quad_extent": args.quad_extent, "view_depth": args.depth,
                                            "offset": [args.quad_offset_x, args.quad_offset_y],

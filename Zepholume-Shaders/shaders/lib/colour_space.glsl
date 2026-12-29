@@ -5,7 +5,8 @@
 // approximations give the grading path a stable working space without three
 // expensive transfer-function pow calls per fragment.
 vec3 zephDecodeDisplay(vec3 colour) {
-    return max(colour, vec3(0.0)) * max(colour, vec3(0.0));
+    vec3 positive = max(colour, vec3(0.0));
+    return positive * positive;
 }
 
 vec3 zephEncodeDisplay(vec3 colour) {

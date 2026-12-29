@@ -17,7 +17,15 @@ varying vec4 zephSkyVertexColour;
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END) && ZEPH_EFFECTIVE_PROFILE_TIER > 0
 varying vec3 zephSkyViewPosition;
 flat varying vec4 zephSkySun;
+flat varying vec3 zephSkyWorldUp;
+flat varying vec4 zephSkyLightState;
 uniform vec3 sunPosition;
+uniform float rainStrength;
+#if !defined(ZEPH_SKY_TEXTURED) && ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+uniform vec3 moonPosition;
+flat varying vec4 zephSkyMoon;
+flat varying float zephSkySunLight;
+#endif
 #elif defined(ZEPH_DIM_END) && defined(ZEPH_SKY_TEXTURED) && ZEPH_EFFECTIVE_PROFILE_TIER > 0
 varying vec3 zephEndSkyRay;
 #endif
@@ -56,8 +64,26 @@ void main() {
     // on the primitive; normalization is nonlinear and belongs per fragment.
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END) && ZEPH_EFFECTIVE_PROFILE_TIER > 0
     zephSkyViewPosition = viewPosition.xyz;
+    vec3 worldUp = zephWorldUpView();
     vec3 sunDir = zephSafeNormalize(sunPosition);
-    zephSkySun = vec4(sunDir, dot(sunDir, zephWorldUpView()));
+    float sunElevation = dot(sunDir, worldUp);
+    float daylight = zephDaylightFromElevation(sunElevation);
+    float storm = zephSaturate(rainStrength);
+    float twilight = zephClearTwilight(sunElevation, storm);
+    zephSkyWorldUp = worldUp;
+    zephSkySun = vec4(sunDir, sunElevation);
+    zephSkyLightState = vec4(daylight, storm, twilight, smoothstep(-0.08, 0.12, sunElevation));
+#if !defined(ZEPH_SKY_TEXTURED) && ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+    float clear = 1.0 - storm;
+    zephSkySunLight = zephSolarIlluminationFromState(sunElevation, daylight, storm) * clear;
+    if (daylight < 1.0 && clear > 0.0) {
+        vec3 moonDir = zephSafeNormalize(moonPosition);
+        float moonLight = zephLunarIlluminationFromState(daylight, dot(moonDir, worldUp), storm) * clear;
+        zephSkyMoon = vec4(moonDir, moonLight);
+    } else {
+        zephSkyMoon = vec4(0.0);
+    }
+#endif
 #elif defined(ZEPH_DIM_END) && defined(ZEPH_SKY_TEXTURED) && ZEPH_EFFECTIVE_PROFILE_TIER > 0
     // Project into the camera basis before interpolation. The fragment
     // needs only one normalisation for elevation and the directional glow.

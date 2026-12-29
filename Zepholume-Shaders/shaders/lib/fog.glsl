@@ -42,6 +42,8 @@ vec3 zephFogColour(vec3 viewDir) {
 #endif
 #if defined(ZEPH_DIM_END) && defined(ZEPH_TERRAIN_PROGRAM)
     return zephEndFogColour(zephEndTerrainFog, elevation);
+#elif defined(ZEPH_DIM_NETHER) && defined(ZEPH_HAS_NETHER_FOG_BASE) && ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+    return zephNetherFogColour(fogColor, zephNetherFogFloor, zephNetherFogCeiling, elevation);
 #else
     return zephDimensionFogColour(fogColor, elevation);
 #endif

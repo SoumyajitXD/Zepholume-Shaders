@@ -76,6 +76,12 @@ varying vec4 zephSkyVertexColour;
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END) && ZEPH_EFFECTIVE_PROFILE_TIER > 0
 varying vec3 zephSkyViewPosition;
 flat varying vec4 zephSkySun;
+flat varying vec3 zephSkyWorldUp;
+flat varying vec4 zephSkyLightState;
+#if !defined(ZEPH_SKY_TEXTURED) && ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+flat varying vec4 zephSkyMoon;
+flat varying float zephSkySunLight;
+#endif
 
 vec3 zephWeatherSky(vec3 colour, float storm) {
     float luma = dot(colour, zephLumaWeights);
@@ -99,42 +105,48 @@ vec3 zephSkyDome(vec3 source, vec3 ray, vec3 worldUp, float elevation, float sun
     vec3 dome = mix(crown, skirt, rayleighPath);
     dome = mix(dome, source, daylight * 0.15);
 
-    float sunward = zephSaturate(0.5 + 0.5 * sunDot);
-    float ember = 1.0 - smoothstep(0.015, 0.54, altitude);
-    float golden = smoothstep(-0.08, 0.12, sunElevation);
-    vec3 twilightWarm = mix(vec3(0.68, 0.42, 0.44), vec3(0.93, 0.54, 0.31), golden);
-    vec3 twilightCool = mix(vec3(0.22, 0.18, 0.34), vec3(0.32, 0.23, 0.36), golden);
-    vec3 twilightColour = mix(twilightCool, twilightWarm, sunward);
-    dome = mix(dome, twilightColour, twilight * ember * mix(0.22, 0.76, sunward * sunward));
+    // The twilight tint and arch have exactly zero weight outside twilight.
+    if (twilight > 0.0) {
+        float sunward = zephSaturate(0.5 + 0.5 * sunDot);
+        float ember = 1.0 - smoothstep(0.015, 0.54, altitude);
+        float golden = zephSkyLightState.w;
+        vec3 twilightWarm = mix(vec3(0.68, 0.42, 0.44), vec3(0.93, 0.54, 0.31), golden);
+        vec3 twilightCool = mix(vec3(0.22, 0.18, 0.34), vec3(0.32, 0.23, 0.36), golden);
+        vec3 twilightColour = mix(twilightCool, twilightWarm, sunward);
+        dome = mix(dome, twilightColour, twilight * ember * mix(0.22, 0.76, sunward * sunward));
 
 #if ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
-    float arch = smoothstep(0.045, 0.22, altitude) * (1.0 - smoothstep(0.27, 0.66, altitude));
-    float antiSolar = 1.0 - sunward;
-    dome = mix(dome, vec3(0.49, 0.31, 0.44), twilight * arch * antiSolar * antiSolar * 0.62);
+        float arch = smoothstep(0.045, 0.22, altitude) * (1.0 - smoothstep(0.27, 0.66, altitude));
+        float antiSolar = 1.0 - sunward;
+        dome = mix(dome, vec3(0.49, 0.31, 0.44), twilight * arch * antiSolar * antiSolar * 0.62);
+#endif
+    }
 
-    float clear = 1.0 - storm;
+#if ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
     // At full overcast the cloud deck diffuses the direct disc halo.
-    float sunLight = zephSolarIllumination(sunElevation, storm) * clear;
-    float solarShoulder = smoothstep(0.62, 1.0, sunDot);
-    float solarCore = smoothstep(0.95, 1.0, sunDot);
-    // Transcendental-free rational Mie-inspired forward scatter aureole.
-    float oneMinusCos = max(1.0 - sunDot, 0.0);
-    float mieAureole = (0.14 / (0.14 + oneMinusCos * oneMinusCos)) * airPath * 0.19;
-    vec3 sunlight = mix(vec3(1.0, 0.40, 0.13), vec3(0.91, 0.82, 0.61), smoothstep(0.0, 0.46, sunElevation));
-    vec3 glow = sunlight * (solarShoulder * (0.12 * sunLight + 0.13 * twilight) +
-                            solarCore * solarCore * (0.31 * sunLight + 0.18 * twilight) +
-                            mieAureole * (sunLight * 0.45 + twilight * 0.65));
+    float sunLight = zephSkySunLight;
+    vec3 glow = vec3(0.0);
+    if (sunLight > 0.0 || twilight > 0.0) {
+        float solarShoulder = smoothstep(0.62, 1.0, sunDot);
+        float solarCore = smoothstep(0.95, 1.0, sunDot);
+        // Transcendental-free rational Mie-inspired forward scatter aureole.
+        float oneMinusCos = max(1.0 - sunDot, 0.0);
+        float mieAureole = (0.14 / (0.14 + oneMinusCos * oneMinusCos)) * airPath * 0.19;
+        vec3 sunlight = mix(vec3(1.0, 0.40, 0.13), vec3(0.91, 0.82, 0.61), smoothstep(0.0, 0.46, sunElevation));
+        glow = sunlight * (solarShoulder * (0.12 * sunLight + 0.13 * twilight) +
+                                solarCore * solarCore * (0.31 * sunLight + 0.18 * twilight) +
+                                mieAureole * (sunLight * 0.45 + twilight * 0.65));
+    }
 
-    if (daylight < 1.0 && clear > 0.0) {
-        vec3 moonDir = zephSafeNormalize(moonPosition);
-        float moonLight = zephLunarIllumination(sunElevation, dot(moonDir, worldUp), storm);
-        float moonDot = dot(ray, moonDir);
+    float moonLight = zephSkyMoon.w;
+    if (moonLight > 0.0) {
+        float moonDot = dot(ray, zephSkyMoon.xyz);
         float moonCore = smoothstep(0.91, 0.998, moonDot);
         float moonWide = smoothstep(0.56, 0.97, moonDot);
-        glow += vec3(0.12, 0.24, 0.43) * (moonLight * clear * (0.16 * moonCore * moonCore + 0.050 * moonWide));
+        glow += vec3(0.12, 0.24, 0.43) * (moonLight * (0.16 * moonCore * moonCore + 0.050 * moonWide));
 #if ZEPH_EFFECTIVE_PROFILE_TIER >= 3
         float lunarPath = airPath * smoothstep(0.0, 0.20, altitude);
-        dome += vec3(0.035, 0.064, 0.13) * (moonLight * clear * smoothstep(0.15, 0.86, moonDot) * lunarPath);
+        dome += vec3(0.035, 0.064, 0.13) * (moonLight * smoothstep(0.15, 0.86, moonDot) * lunarPath);
 #endif
     }
     dome += (vec3(1.0) - zephSaturate(dome)) * glow;
@@ -158,12 +170,12 @@ void main() {
     vec3 result = source.rgb;
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END) && ZEPH_EFFECTIVE_PROFILE_TIER > 0
     if (isEyeInWater == 0) {
-        float storm = zephSaturate(rainStrength);
+        float storm = zephSkyLightState.y;
 #ifdef ZEPH_SKY_TEXTURED
         result = zephWeatherSky(source.rgb, storm);
 #else
         float sunElevation = zephSkySun.w;
-        float daylight = zephDaylightFromElevation(sunElevation);
+        float daylight = zephSkyLightState.x;
 #if defined(MC_RENDER_STAGE_STARS)
         if (renderStage == MC_RENDER_STAGE_STARS) {
             float night = 1.0 - smoothstep(-0.30, 0.025, sunElevation);
@@ -177,11 +189,11 @@ void main() {
         } else
 #endif
         {
-            vec3 worldUp = zephWorldUpView();
+            vec3 worldUp = zephSkyWorldUp;
             vec3 skyDir = zephSafeNormalize(zephSkyViewPosition);
             float elevation = dot(skyDir, worldUp);
             float sunDot = clamp(dot(skyDir, zephSkySun.xyz), -1.0, 1.0);
-            float twilight = zephClearTwilight(sunElevation, storm);
+            float twilight = zephSkyLightState.z;
             vec3 haze = zephOpenAirHaze(fogColor, daylight, storm, twilight, elevation, sunDot);
             if (elevation > 0.0) {
                 vec3 dome = zephSkyDome(source.rgb, skyDir, worldUp, elevation, sunDot, sunElevation, daylight, twilight, storm);

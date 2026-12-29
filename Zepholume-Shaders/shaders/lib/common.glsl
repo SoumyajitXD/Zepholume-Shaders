@@ -57,12 +57,29 @@ float zephSkyExposure(float skyLight) {
 // describe the atmosphere, not visibility at a particular surface. Consumers
 // with a lightmap must separately apply zephSkyExposure to celestial effects.
 // The sampled lightmap remains authoritative for ambient and block lighting.
+// Precomputed-weight variants avoid redundant smoothstep/saturate work when
+// the caller already has daylight and clamped storm for the current draw.
+float zephSolarIlluminationFromState(float sunElevation, float daylight, float clampedWeather) {
+#if defined(ZEPH_DIM_NETHER) || defined(ZEPH_DIM_END)
+    return 0.0;
+#else
+    return daylight * zephSaturate(sunElevation * 6.0 + 0.1) * (1.0 - 0.85 * clampedWeather);
+#endif
+}
+
 float zephSolarIllumination(float sunElevation, float weather) {
 #if defined(ZEPH_DIM_NETHER) || defined(ZEPH_DIM_END)
     return 0.0;
 #else
-    return zephDaylightFromElevation(sunElevation) *
-        zephSaturate(sunElevation * 6.0 + 0.1) * (1.0 - 0.85 * zephSaturate(weather));
+    return zephSolarIlluminationFromState(sunElevation, zephDaylightFromElevation(sunElevation), zephSaturate(weather));
+#endif
+}
+
+float zephLunarIlluminationFromState(float daylight, float moonElevation, float clampedWeather) {
+#if defined(ZEPH_DIM_NETHER) || defined(ZEPH_DIM_END)
+    return 0.0;
+#else
+    return (1.0 - daylight) * zephSaturate(moonElevation * 6.0 + 0.1) * (1.0 - 0.85 * clampedWeather);
 #endif
 }
 
@@ -70,8 +87,7 @@ float zephLunarIllumination(float sunElevation, float moonElevation, float weath
 #if defined(ZEPH_DIM_NETHER) || defined(ZEPH_DIM_END)
     return 0.0;
 #else
-    return (1.0 - zephDaylightFromElevation(sunElevation)) *
-        zephSaturate(moonElevation * 6.0 + 0.1) * (1.0 - 0.85 * zephSaturate(weather));
+    return zephLunarIlluminationFromState(zephDaylightFromElevation(sunElevation), moonElevation, zephSaturate(weather));
 #endif
 }
 

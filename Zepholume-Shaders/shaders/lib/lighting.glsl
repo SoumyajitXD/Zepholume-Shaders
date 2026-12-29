@@ -35,6 +35,10 @@ vec3 zephBlockLightWarmthFromLevels(vec3 linearColour, vec2 levels, float daylig
     return linearColour;
 #else
     float blockLight = levels.x;
+#ifndef ZEPH_TERRAIN_PROGRAM
+    // The warmth ramp is exactly zero at and below the lower endpoint.
+    if (blockLight <= 0.10) return linearColour;
+#endif
 #if !defined(ZEPH_DIM_NETHER) && !defined(ZEPH_DIM_END)
     // Allow an outdoor torch more influence after sunset or under cloud.
     float skyLight = levels.y;
@@ -109,11 +113,11 @@ vec3 zephTerrainSolarLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, f
 #endif
     vec2 levels = zephLightingLevels(lightCoord);
     float skyWeight = zephSceneSkyWeightFromLevels(levels);
-    vec3 worldUp = zephWorldUpView();
-    vec3 sunDir = zephSafeNormalize(sunPosition);
-    float sunElevation = dot(sunDir, worldUp);
-    float daylight = zephDaylightFromElevation(sunElevation);
-    float weather = zephSaturate(storm);
+    vec3 worldUp = zephWorldUp;
+    vec3 sunDir = zephSunDir;
+    float sunElevation = zephCelestialState.x;
+    float daylight = zephCelestialState.y;
+    float weather = zephCelestialState.z;
     vec3 lit = zephBlockLightWarmthFromLevels(linearColour, levels, daylight, weather);
     if (skyWeight <= 0.0) return lit;
 
@@ -131,7 +135,7 @@ vec3 zephTerrainSolarLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, f
     float night = 1.0 - daylight;
     float upper = max(normalUp, 0.0);
     float lower = max(-normalUp, 0.0);
-    float twilight = zephClearTwilight(sunElevation, weather);
+    float twilight = zephCelestialState.w;
     vec3 ambient = mix(vec3(0.84, 0.94, 1.12), vec3(0.82, 0.93, 1.06), daylight);
 #if ZEPH_NIGHT_BRIGHTNESS == 0
     ambient *= 1.0 - 0.22 * night;
@@ -171,7 +175,7 @@ vec3 zephApplySceneLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, flo
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY == 0
     return linearColour;
 #elif defined(ZEPH_DIM_NETHER)
-    float upward = zephSaturate(dot(normal, zephWorldUpView()) * 0.5 + 0.5);
+    float upward = zephSaturate(dot(normal, zephWorldUp) * 0.5 + 0.5);
     vec3 lit = linearColour * mix(0.95, 1.065, upward);
     vec2 levels = zephLightingLevels(lightCoord);
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 2
@@ -185,7 +189,7 @@ vec3 zephApplySceneLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, flo
 #endif
     return zephBlockLightWarmthFromLevels(lit, levels, 0.0, 0.0);
 #elif defined(ZEPH_DIM_END)
-    float upward = clamp(dot(normal, zephWorldUpView()), -1.0, 1.0);
+    float upward = clamp(dot(normal, zephWorldUp), -1.0, 1.0);
     float top = max(upward, 0.0);
     vec3 lit = linearColour * (0.96 + 0.10 * top);
     vec2 levels = zephLightingLevels(lightCoord);
@@ -200,14 +204,16 @@ vec3 zephApplySceneLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, flo
 #endif
     return zephBlockLightWarmthFromLevels(lit, levels, 0.0, 0.0);
 #else
-    vec3 worldUp = zephWorldUpView();
-    vec3 sunDir = zephSafeNormalize(sunPosition);
-    float sunElevation = dot(sunDir, worldUp);
-    float daylight = zephDaylightFromElevation(sunElevation);
-    float facing = zephSaturate(dot(normal, sunDir) * 0.5 + 0.5);
+    vec3 worldUp = zephWorldUp;
+    vec3 sunDir = zephSunDir;
+    float sunElevation = zephCelestialState.x;
+    float daylight = zephCelestialState.y;
     vec2 levels = zephLightingLevels(lightCoord);
     float skyWeight = zephSceneSkyWeightFromLevels(levels);
-    float weather = zephSaturate(storm);
+    float weather = zephCelestialState.z;
+    // All celestial modulation is identity when skylight exposure is zero.
+    if (skyWeight == 0.0) return zephBlockLightWarmthFromLevels(linearColour, levels, daylight, weather);
+    float facing = zephSaturate(dot(normal, sunDir) * 0.5 + 0.5);
 
     // Only the upper tiers shape moonlight. Low keeps the midpoint response
     // at night, with no moon-direction normalization or normal dot product.
@@ -215,10 +221,14 @@ vec3 zephApplySceneLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, flo
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY == 1
     float nightFace = 0.955;
 #else
-    vec3 moonDir = zephSafeNormalize(moonPosition);
-    float moonFacing = clamp(dot(normal, moonDir), -1.0, 1.0);
-    float moonAboveHorizon = zephSaturate(dot(moonDir, worldUp) * 6.0 + 0.1);
-    float nightFace = 0.955 + 0.045 * moonFacing * moonAboveHorizon;
+    float nightFace = 0.955;
+    // The lunar directional term contributes nothing at full daylight.
+    if (daylight < 1.0) {
+        vec3 moonDir = zephSafeNormalize(moonPosition);
+        float moonFacing = clamp(dot(normal, moonDir), -1.0, 1.0);
+        float moonAboveHorizon = zephSaturate(dot(moonDir, worldUp) * 6.0 + 0.1);
+        nightFace += 0.045 * moonFacing * moonAboveHorizon;
+    }
 #endif
 #if ZEPH_EFFECTIVE_FACE_LIGHTING_QUALITY >= 3
     float smoothSun = facing * facing * (3.0 - 2.0 * facing);
@@ -241,7 +251,7 @@ vec3 zephApplySceneLighting(vec3 linearColour, vec3 normal, vec2 lightCoord, flo
     vec3 domeFill = mix(groundBounce, skyHemisphere, normalUp * 0.5 + 0.5);
     lit *= mix(vec3(1.0), domeFill, skyWeight * 0.12);
 #endif
-    float duskTint = zephClearTwilight(sunElevation, weather);
+    float duskTint = zephCelestialState.w;
     vec3 ambientTint = mix(vec3(0.94, 0.97, 1.06), vec3(1.015, 1.005, 0.985), daylight);
     vec3 duskColour = zephTwilightSurfaceTint(facing);
     ambientTint = mix(ambientTint, duskColour, duskTint * 0.65);
@@ -271,7 +281,7 @@ vec3 zephDimensionTerrainLighting(vec3 lightmapped, vec3 normal, vec2 lightCoord
     vec3 lit = zephApplySceneLighting(lightmapped, normal, lightCoord, 0.0);
 #ifdef ZEPH_DIM_NETHER
     if (material == 10114.0) {
-        float top = max(dot(normal, zephWorldUpView()), 0.0);
+        float top = max(dot(normal, zephWorldUp), 0.0);
         lit *= mix(vec3(0.96, 0.96, 0.99), vec3(1.05, 1.04, 1.08), top);
     }
 #endif
@@ -285,7 +295,7 @@ vec3 zephDimensionTerrainLighting(vec3 lightmapped, vec3 normal, vec2 lightCoord
         lit *= 1.0 + stoneTone * vec3(0.018, 0.022, -0.010);
 #endif
     } else if (material == 10115.0) {
-        float upward = clamp(dot(normal, zephWorldUpView()), -1.0, 1.0);
+        float upward = clamp(dot(normal, zephWorldUp), -1.0, 1.0);
         lit *= 1.0 + 0.04 * max(upward, 0.0) - 0.04 * max(-upward, 0.0);
     }
 #endif

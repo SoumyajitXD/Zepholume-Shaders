@@ -145,12 +145,12 @@ try {
     Invoke-Invalid 'corrupted-dimension-wrapper' { param($root) Add-Content -LiteralPath (Join-Path $root 'shaders/world-1/gbuffers_basic.vsh') -Value "`n// fixture wrapper drift" }
     Invoke-Invalid 'non-water-material-mapping' { param($root) $p=Join-Path $root 'shaders/block.properties'; (Get-Content -LiteralPath $p -Raw).Replace('block.10001=minecraft:water', 'block.10001=minecraft:water minecraft:glass') | Set-Content -LiteralPath $p -Encoding utf8NoBOM }
     Invoke-Invalid 'non-flat-water-classification' { param($root) foreach ($file in @('vertex.glsl','fragment.glsl')) { $p=Join-Path $root "shaders/lib/$file"; (Get-Content -LiteralPath $p -Raw).Replace('flat varying float zephIsWater;', 'varying float zephIsWater;') | Set-Content -LiteralPath $p -Encoding utf8NoBOM } }
-    Invoke-Invalid 'stale-release-metadata' { param($root) Set-FixtureReplacement (Join-Path $root 'README.md') '# Zepholume Shaders V1.1.1' '# Zepholume Shaders V1.1.1 0.2.0-dev' }
-    Invoke-Invalid 'release-identification' { param($root) Set-FixtureReplacement (Join-Path $root 'shaders/shaders.properties') '# Zepholume Shaders V1.1.1.' '# Zepholume unrelated shader payload.' }
-    Invoke-Invalid 'mislabelled-candidate-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '# Zepholume Shaders V1.1.1' '# Zepholume Shaders V1.1.1-dev.1' }
-    Invoke-Invalid 'missing-v109-release-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '# Zepholume Shaders V1.1.1' '## V1.1.1-dev.1' }
-    Invoke-Invalid 'missing-release-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '# Zepholume Shaders V1.1.1' '# Changelog' }
-    Invoke-Invalid 'missing-development-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '# Zepholume Shaders V1.1.1' '## Zepholume Shaders V1.1.1' }
+    Invoke-Invalid 'stale-release-metadata' { param($root) Set-FixtureReplacement (Join-Path $root 'README.md') '# Zepholume Shaders V1.1.2' '# Zepholume Shaders V1.1.2 0.2.0-dev' }
+    Invoke-Invalid 'release-identification' { param($root) Set-FixtureReplacement (Join-Path $root 'shaders/shaders.properties') '# Zepholume Shaders V1.1.2.' '# Zepholume unrelated shader payload.' }
+    Invoke-Invalid 'mislabelled-candidate-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '# Zepholume Shaders V1.1.2' '# Zepholume Shaders V1.1.2-dev.3' }
+    Invoke-Invalid 'missing-v109-release-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '# Zepholume Shaders V1.1.2' '## V1.1.1-dev.1' }
+    Invoke-Invalid 'missing-release-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '# Zepholume Shaders V1.1.2' '# Changelog' }
+    Invoke-Invalid 'missing-development-heading' { param($root) Set-FixtureReplacement (Join-Path $root 'CHANGELOG.md') '# Zepholume Shaders V1.1.2' '## Zepholume Shaders V1.1.2' }
     $badZip = Join-Path $work 'backslash-paths.zip'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::Open($badZip, [IO.Compression.ZipArchiveMode]::Create)

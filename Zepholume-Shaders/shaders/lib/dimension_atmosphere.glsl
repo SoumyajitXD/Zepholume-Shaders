@@ -21,12 +21,9 @@ vec3 zephEndFogColour(vec4 base, float elevation) {
 }
 #endif
 
-vec3 zephDimensionFogColour(vec3 baseFog, float elevation) {
 #ifdef ZEPH_DIM_NETHER
-    // Keep the biome palette authoritative via portable fogColor anchors.
-    // Multiplication preserves black fog inputs (e.g. Blindness).
-    vec3 tint = vec3(1.025, 0.985, 0.965);
 #if ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+void zephNetherFogBase(vec3 baseFog, out vec4 floorAndActive, out vec3 ceilingTint) {
     float maxC = max(baseFog.r, max(baseFog.g, baseFog.b));
     float minC = min(baseFog.r, min(baseFog.g, baseFog.b));
     float fogActive = smoothstep(0.015, 0.06, maxC);
@@ -47,15 +44,35 @@ vec3 zephDimensionFogColour(vec3 baseFog, float elevation) {
                    + wWarped * vec3(0.90, 1.07, 1.06)
                    + wSoul * vec3(0.94, 1.05, 1.08)
                    + wBasalt * vec3(1.00, 0.99, 1.01);
-    vec3 nearCeiling = wWastes * vec3(0.86, 0.79, 0.78)
-                     + wCrimson * vec3(0.84, 0.74, 0.76)
-                     + wWarped * vec3(0.76, 0.86, 0.96)
-                     + wSoul * vec3(0.78, 0.85, 0.92)
-                     + wBasalt * vec3(0.79, 0.78, 0.84);
+    ceilingTint = wWastes * vec3(0.86, 0.79, 0.78)
+                + wCrimson * vec3(0.84, 0.74, 0.76)
+                + wWarped * vec3(0.76, 0.86, 0.96)
+                + wSoul * vec3(0.78, 0.85, 0.92)
+                + wBasalt * vec3(0.79, 0.78, 0.84);
+    floorAndActive = vec4(nearFloor, fogActive);
+}
+
+vec3 zephNetherFogColour(vec3 baseFog, vec4 floorAndActive, vec3 ceilingTint, float elevation) {
+    vec3 tint = vec3(1.025, 0.985, 0.965);
     float ceiling = smoothstep(-0.36, 0.64, elevation);
-    tint = mix(tint, mix(nearFloor, nearCeiling, ceiling), fogActive);
-#endif
+    tint = mix(tint, mix(floorAndActive.rgb, ceilingTint, ceiling), floorAndActive.a);
     return zephSaturate(baseFog * tint);
+}
+#endif
+#endif
+
+vec3 zephDimensionFogColour(vec3 baseFog, float elevation) {
+#ifdef ZEPH_DIM_NETHER
+    // Keep the biome palette authoritative via portable fogColor anchors.
+    // Multiplication preserves black fog inputs (e.g. Blindness).
+#if ZEPH_EFFECTIVE_PROFILE_TIER >= 2 && ZEPH_EFFECTIVE_ATMOSPHERE_QUALITY > 0
+    vec4 floorAndActive;
+    vec3 ceilingTint;
+    zephNetherFogBase(baseFog, floorAndActive, ceilingTint);
+    return zephNetherFogColour(baseFog, floorAndActive, ceilingTint, elevation);
+#else
+    return zephSaturate(baseFog * vec3(1.025, 0.985, 0.965));
+#endif
 #else
     return zephEndFogColour(zephEndFogBase(baseFog), elevation);
 #endif

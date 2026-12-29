@@ -1,33 +1,35 @@
-# Zepholume Shaders V1.1.1
+# Zepholume Shaders V1.1.2 ("Operation Velocity")
 
-Stable release materials for manual publication. V1.1.1 consolidates the developer-approved Dev.4 implementation.
+Stable release promoted code-frozen from `1.1.2-dev.2` (zero functional shader/rendering diff). **CurseForge Release Type:** Release (not Beta).
 
 ## Changes
 
-- Refined End sky with a shared horizon/fog palette, feathered horizon rim and restrained magenta lighting on End stone.
-- Preserved native additive End flashes on modern Iris and restored the background at fully transparent End sky quad borders.
-- Rebalanced cloud faces, celestial halos, precipitation opacity, grazing water/transmission and exposed nighttime ice tint near block light.
-- Reduced midrange Nether haze and warmed bright lava details.
-- Specialised End sky paths and retained all five quality profiles and their approved defaults.
+- Hoisted frame-uniform basis vectors and celestial lighting state (`zephWorldUp`, `zephSunDir`, `zephCelestialState`) into `flat varying` outputs in `vertex.glsl`, `sky_vertex.glsl`, and `cloud_vertex.glsl`.
+- Hoisted affine water wave phase coordinates, cloud noise/rotated sun coordinates, and Nether biome fog weights to vertex stages; added precomputed-weight `zephSolarIlluminationFromState` / `zephLunarIlluminationFromState` helpers.
+- Skipped mathematically inactive lighting, sky, clouds, and water computations (from `1.1.2-dev.1`), guarded ice underwater checks, reused precomputed weather ray length, and tightened cloud `thin` placement.
+- Tested and reverted an experimental `alphaTestRef` early `discard` in `gbuffers_terrain.fsh` after Intel UHD Graphics 730 OpenGL 3.3 `GL_TIME_ELAPSED` measurements showed regressions.
+- Retained all five quality profiles (`Potato`, `Low`, `Balanced`, `High`, `Ultra`) and V1.1.1 visual parity.
 
-## Compatibility
+## Runtime Verification & Scope
 
-GLSL 330 compatibility requires a compatible OpenGL driver and shader loader. The Dev.4 offline matrix exercised Iris 1.11.4 / Minecraft 26.1.2, Iris 1.10.8 / 1.21.11 and Oculus 1.8.0 / 1.20.1. Modern End flash routing is guarded for Iris on Minecraft 1.21.9 and newer. Legacy/no-macro paths remain conservative. The developer approved Dev.4 gameplay without specifying a loader, game version or duration. Other combinations require independent runtime verification.
+- **Verified manually on `1.1.2-dev.2` (promoted code-frozen to `1.1.2`):** Minecraft 26.1.2 / Fabric Loader 0.20.1 / Java 25 / Iris 1.11.4+mc26.1.2 / Sodium 0.9.2 / Intel UHD Graphics 730 (OpenGL 3.3). Zero shader compilation, link, preprocessor, or pipeline fallback errors/warnings in `latest.log`. `Balanced` loaded cleanly; `Ultra` passed full visual inspection across Overworld (day, noon, night, midnight; clear and rain), Nether (crimson forest, lava lake), and The End (pre-dragon, post-dragon, exit portal, outer End islands + End gateway).
+- **Unverified in that session:**
+  - Remaining 3 of 5 profiles (`Potato`, `Low`, `High`).
+  - MC 1.20.1 Forge / Oculus 1.8.0 (OpenGL 4.6).
+  - Live in-game V1.1.1 vs V1.1.2 FPS/frametime comparison numbers.
 
 ## Installation
 
 1. Install a compatible shader loader for your Minecraft Java Edition instance.
-2. Copy `Zepholume-Shaders-1.1.1.zip` intact into the instance's `shaderpacks` folder.
+2. Copy `Zepholume-Shaders-1.1.2.zip` intact into the instance's `shaderpacks` folder.
 3. Select Zepholume from the loader's shader menu. Start with Balanced; use Potato or Low on integrated graphics.
-4. Adjust Lighting, Sky/Atmosphere, Clouds, Water, Weather and Performance options. Reset overrides to the selected profile when troubleshooting.
-5. If loading fails, check the ZIP root contains `shaders/`, the loader/game versions and graphics driver. Disable conflicting modifications and retain relevant logs/screenshots. To roll back, select the preserved previous stable V1.1.0 ZIP.
+4. To roll back, select the preserved stable V1.1.1 ZIP (`Zepholume-Shaders-1.1.1.zip`).
 
 ## Known issues
 
 - New game/loader revisions may change the native sky mesh or draw route; OptiFine flash routing and third-party replacement meshes are unverified.
 - Ice tint uses camera-water state and cannot identify every submerged block viewed from above water.
-- Historical Dev.2 archive discovery failure was unreproduced with the preserved ZIP; rejected installed bytes were unavailable.
-- One historical Dev.3 screenshot showed a faint living dragon; entity exposure was retained.
-- Synthetic fixtures cannot establish game-wide FPS or universal runtime compatibility.
+- Remaining 3 profiles (`Potato`, `Low`, `High`) and MC 1.20.1 Forge / Oculus 1.8.0 were not runtime-tested in the `1.1.2-dev.2` session.
+- Synthetic/WGL timings cannot establish game-wide Minecraft FPS or universal runtime compatibility.
 
 Developed by Soumyajit / SoumyajitXD. Apache-2.0. See LICENSE, NOTICE and THIRD_PARTY_NOTICES.md. [GitHub](https://github.com/SoumyajitXD/Zepholume-Shaders) · [CurseForge](https://www.curseforge.com/minecraft/shaders/zepholume-shaders).

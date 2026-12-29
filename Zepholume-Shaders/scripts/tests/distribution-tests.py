@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PWSH = r"C:\Program Files\PowerShell\7\pwsh.exe"
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 
 
 def validate(*args, failure=None):
@@ -94,7 +94,7 @@ def main(releases):
             validate("-Mode", "Extracted", "-Root", payload, failure="Unsafe include path")
         common.write_bytes(original)
         readme = payload / "README.md"
-        readme.write_text(readme.read_text().replace(VERSION, "1.1.1-dev.99"))
+        readme.write_text(readme.read_text().replace(VERSION, "1.1.2-dev.99"))
         validate("-Mode", "Extracted", "-Root", payload, failure="README must identify")
         archive(package, payload)
         validate("-Mode", "Zip", "-Package", package, "-ReferenceSource", ROOT, failure="differs from current source")
