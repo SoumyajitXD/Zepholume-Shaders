@@ -4,20 +4,20 @@
 
 <p align="center"><strong>Atmosphere without the excess.</strong><br>Cinematic skies, atmospheric lighting, expressive water and weather—without a heavyweight rendering pipeline.</p>
 
-<p align="center"><a href="https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files/all">Download on CurseForge</a> · <a href="Zepholume-Shaders/CHANGELOG.md">Changelog</a> · <a href="docs/INSTALLATION.md">Installation</a> · <a href="LICENSE">Apache-2.0</a></p>
+<p align="center"><a href="https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files/all">Download on CurseForge</a> · <a href="https://github.com/SoumyajitXD/Zepholume-Shaders/releases/tag/v1.1.2">V1.1.2 GitHub Release</a> · <a href="Zepholume-Shaders/CHANGELOG.md">Changelog</a> · <a href="docs/INSTALLATION.md">Installation</a> · <a href="LICENSE">Apache-2.0</a></p>
 
-## What's new in V1.1.1
+## What's new in V1.1.2 — Operation Velocity
 
-V1.1.1 is a refinement release focused on atmosphere, rendering consistency and End sky corrections, consolidating the developer-approved Dev.4 rendering behavior.
+V1.1.2 is a performance-focused, code-frozen promotion of `1.1.2-dev.2`. It preserves the finalized V1.1.1 visual baseline and all five quality profiles while reducing redundant shader work across terrain, water, sky, clouds, entities, weather and Nether fog.
 
-- **The End:** A more consistent sky and fog palette, softer horizon rim and restrained magenta tint on End stone. A purple rectangular artifact associated with the End sky flash was corrected by restoring the background at transparent sky-quad borders while preserving the native additive flash.
-- **Clouds and sky:** Rebalanced cloud-face lighting and softened celestial halos.
-- **Weather and water:** Adjusted precipitation opacity and the balance between grazing-angle water response and transmission.
-- **The Nether:** Reduced mid-distance haze and warmed bright lava details.
-- **Materials:** Refined exposed nighttime ice tint near block light.
-- **Compatibility and performance:** GLSL 330 architecture and the same five quality profiles are retained. Changes to selected shader paths do not establish a measured improvement in whole-game FPS.
+- **Vertex-stage hoisting:** Moves frame-uniform basis vectors and celestial lighting state into `flat varying` outputs, avoiding repeated per-fragment calculations across several rendering paths.
+- **Coordinate and helper hoisting:** Precomputes water-wave and cloud coordinates, Nether fog weights, and solar/lunar illumination state before fragment shading.
+- **Exact early-outs:** Skips mathematically inactive lighting, sky, cloud and water calculations while retaining the active effect equations.
+- **Targeted cleanups:** Reuses precomputed weather ray length, guards the ice-tint path before unnecessary lightmap sampling, and tightens cloud evaluation. An experimental terrain alpha-test discard was measured and reverted after it regressed performance on Intel UHD Graphics 730.
+- **Visual and offline qualification:** Retains V1.1.1 visuals and all five profiles. Offline WGL fixtures and shader compile/link checks were run on Intel UHD Graphics 730 (OpenGL 3.3 / GLSL 3.30). Synthetic GPU timer-query results improved several selected sky, cloud, entity and water cases, with small trade-offs in some twilight and particle cases; these are shader-stage measurements, not whole-game FPS results.
+- **Manual runtime scope:** `Balanced` loaded cleanly and `Ultra` passed a visual check on Minecraft 26.1.2 / Fabric Loader 0.20.1 / Java 25 / Iris 1.11.4 / Sodium 0.9.2 / Intel UHD Graphics 730. The other three profiles, Minecraft 1.20.1 Forge/Oculus, and a live V1.1.1-vs-V1.1.2 FPS comparison were not tested in that session.
 
-For the source-backed details and Dev.1–Dev.4 history, see the [full changelog](Zepholume-Shaders/CHANGELOG.md).
+See the [V1.1.2 release notes](Zepholume-Shaders/docs/RELEASE_NOTES.md) and [full changelog](Zepholume-Shaders/CHANGELOG.md) for the exact implementation and validation scope.
 
 ## Visual showcase
 
@@ -60,7 +60,7 @@ These are visual-quality choices, **not FPS guarantees**. Ultra Lite is a legacy
 - **Graphics:** Compatible OpenGL and GLSL 330 driver required. Integrated GPUs can work depending on settings and driver.
 - **OptiFine:** Not supported. Vulkan and third-party replacement sky meshes are not qualified.
 
-Dev.4 offline checks exercised Iris 1.11.4 / Minecraft 26.1.2, Iris 1.10.8 / 1.21.11, and Oculus 1.8.0 / 1.20.1. These checks are not equivalent to full exact-release gameplay verification on all devices. See [compatibility evidence](Zepholume-Shaders/docs/COMPATIBILITY_MATRIX.md) and [known issues](Zepholume-Shaders/docs/KNOWN_ISSUES.md).
+V1.1.2 manual runtime verification used Minecraft 26.1.2 / Fabric Loader 0.20.1 / Java 25 / Iris 1.11.4+mc26.1.2 / Sodium 0.9.2 on Intel UHD Graphics 730 (OpenGL 3.3). Balanced loaded cleanly and Ultra passed the visual check across the Overworld, Nether and End. Potato, Low and High, plus Minecraft 1.20.1 Forge / Oculus 1.8.0, were not runtime-tested in that session. This is not universal compatibility qualification. See the [compatibility matrix](Zepholume-Shaders/docs/COMPATIBILITY_MATRIX.md), [known issues](Zepholume-Shaders/docs/KNOWN_ISSUES.md) and [release notes](Zepholume-Shaders/docs/RELEASE_NOTES.md).
 
 ## Installation
 
@@ -70,15 +70,15 @@ Dev.4 offline checks exercised Iris 1.11.4 / Minecraft 26.1.2, Iris 1.10.8 / 1.2
 4. Select Zepholume in the shader menu and start with **Balanced**; lower the profile if frame times suffer.
 5. If updating, preserve your previous ZIP and configuration to make rollback straightforward.
 
-**Archive availability:** The [V1.1.1 GitHub ZIP](Releases/Zepholume-Shaders-1.1.1.zip) is now available alongside the [CurseForge Files](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files/all). Choose the file appropriate to your loader and Minecraft version. [Full installation instructions](docs/INSTALLATION.md).
+**Archive availability:** The [V1.1.2 GitHub ZIP](Releases/Zepholume-Shaders-1.1.2.zip) is available alongside the [CurseForge Files](https://www.curseforge.com/minecraft/shaders/zepholume-shaders/files/all). You can also open the [V1.1.2 GitHub Release](https://github.com/SoumyajitXD/Zepholume-Shaders/releases/tag/v1.1.2). Choose a file appropriate to your loader and Minecraft version. [Full installation instructions](docs/INSTALLATION.md).
 
 ## Documentation and feedback
 
-- [Shader changelog](Zepholume-Shaders/CHANGELOG.md) · [V1.1.1 release notes](Zepholume-Shaders/docs/RELEASE_NOTES.md)
+- [Shader changelog](Zepholume-Shaders/CHANGELOG.md) · [V1.1.2 release notes](Zepholume-Shaders/docs/RELEASE_NOTES.md)
 - [Installation](docs/INSTALLATION.md) · [Profiles](Zepholume-Shaders/docs/PROFILE_GUIDE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
 - [Architecture](Zepholume-Shaders/docs/ARCHITECTURE.md) · [Testing](Zepholume-Shaders/docs/TESTING.md) · [Known issues](Zepholume-Shaders/docs/KNOWN_ISSUES.md)
 
-Report issues via [GitHub Issues](https://github.com/SoumyajitXD/Zepholume-Shaders/issues), including the shader ZIP/version, Minecraft and shader-loader versions, profile, GPU/driver, reproduction steps, log and a screenshot for visual errors. Historical documentation may refer to older releases; do not treat old test results as V1.1.1 qualification.
+Report issues via [GitHub Issues](https://github.com/SoumyajitXD/Zepholume-Shaders/issues), including the shader ZIP/version, Minecraft and shader-loader versions, profile, GPU/driver, reproduction steps, log and a screenshot for visual errors. Historical documentation may refer to older releases; treat only explicitly identified V1.1.2 results as V1.1.2 qualification.
 
 ## License and credits
 
